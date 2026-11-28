@@ -18,7 +18,24 @@ android {
         versionName = "0.14.0"
     }
 
+    // Release signing comes from the environment only (CI secrets / your shell); never from the repo.
+    // Without HAFX_KEYSTORE_PATH the release build is signed as before (or unsigned).
+    val uploadKsPath = System.getenv("HAFX_KEYSTORE_PATH")
+    signingConfigs {
+        if (!uploadKsPath.isNullOrBlank()) {
+            create("upload") {
+                storeFile = file(uploadKsPath)
+                storePassword = System.getenv("HAFX_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HAFX_KEY_ALIAS")
+                keyPassword = System.getenv("HAFX_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        getByName("release") {
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
+        }
         getByName("debug") {
             isMinifyEnabled = false
         }
