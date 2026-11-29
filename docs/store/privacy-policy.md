@@ -1,17 +1,17 @@
-# Privacy Policy — Haptics Workbench
+# Privacy Policy — HAfx Studio
 
 > **This is the working copy, not the hosted one.** The URL Play Console points at
 > is **https://asystemofcells.com/haptics/privacy**. Keep the two in sync by hand.
 
 **Last updated: 29 August 2026**
 
-Haptics Workbench is a haptic and audio design tool for Android (package
+HAfx Studio is a haptic and audio design tool for Android (package
 `dev.hnm.workbench.android`), made by A System of Cells. This policy is short
 because the app does almost nothing with data.
 
 ## The short version
 
-Haptics Workbench has no accounts, no advertising, no analytics and no tracking.
+HAfx Studio has no accounts, no advertising, no analytics and no tracking.
 **The app has no internet permission at all.** Nothing can leave your device, and
 nothing does.
 
@@ -37,7 +37,7 @@ That is the complete list.
 
 ## Children
 
-Haptics Workbench is not directed at children and collects no personal information
+HAfx Studio is not directed at children and collects no personal information
 from anyone, including children.
 
 ## Changes
@@ -47,5 +47,5 @@ revised policy is published at this same URL.
 
 ## Contact
 
-Haptics Workbench is made by **A System of Cells**. Questions about this policy or
+HAfx Studio is made by **A System of Cells**. Questions about this policy or
 the app: haptics@asystemofcells.com

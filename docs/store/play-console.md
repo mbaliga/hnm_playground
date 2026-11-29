@@ -1,4 +1,4 @@
-# Haptics Workbench — Play Console answer sheet
+# HAfx Studio — Play Console answer sheet
 
 > Only the **deltas** from `Personal-Tracker/store/HOUSE_DEFAULTS.md`.
 
@@ -15,7 +15,7 @@
 > **The product name is provisional.** The ASOC roster lists this as
 > "haptics-workbench" with "product name pending, internally hnm_playground", and
 > `NAMES.md` says a rename is owner-gated if it ever productises. This is that
-> moment. "Haptics Workbench" is used here because it is what the README calls it
+> moment. "HAfx Studio" is used here because it is what the README calls it
 > and it is a usable store title; confirm or replace it before the first upload.
 > The **applicationId is permanent after the first production release.**
 
