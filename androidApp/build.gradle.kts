@@ -11,7 +11,7 @@ android {
     compileSdk = 35
 
     defaultConfig {
-        applicationId = "dev.hnm.workbench.android"
+        applicationId = "com.asoc.hafxstudio"
         minSdk = 31 // VibratorManager + VibrationEffect.Composition primitives
         targetSdk = 34
         versionCode = 15

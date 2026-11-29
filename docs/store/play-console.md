@@ -4,7 +4,7 @@
 
 | | |
 |---|---|
-| applicationId | `dev.hnm.workbench.android` |
+| applicationId | `com.asoc.hafxstudio` |
 | Version at time of writing | `0.14.0` (versionCode `15`) |
 | Category | **Tools** |
 | Tags | haptics, vibration, audio, design tool, developer tools |

@@ -6,7 +6,7 @@
 **Last updated: 29 August 2026**
 
 HAfx Studio is a haptic and audio design tool for Android (package
-`dev.hnm.workbench.android`), made by A System of Cells. This policy is short
+`com.asoc.hafxstudio`), made by A System of Cells. This policy is short
 because the app does almost nothing with data.
 
 ## The short version
