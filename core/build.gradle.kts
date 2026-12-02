@@ -60,7 +60,7 @@ kotlin {
 if (androidEnabled) {
     extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
         namespace = "dev.hnm.workbench.core"
-        compileSdk = 35
+        compileSdk = 36
         defaultConfig {
             minSdk = 26
         }

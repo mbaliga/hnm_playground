@@ -8,12 +8,12 @@ plugins {
 
 android {
     namespace = "dev.hnm.workbench.android"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
         applicationId = "com.asoc.hafxstudio"
         minSdk = 31 // VibratorManager + VibrationEffect.Composition primitives
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 15
         versionName = "0.14.0"
     }
