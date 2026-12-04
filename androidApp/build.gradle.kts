@@ -14,8 +14,8 @@ android {
         applicationId = "com.asoc.hafxstudio"
         minSdk = 31 // VibratorManager + VibrationEffect.Composition primitives
         targetSdk = 36
-        versionCode = 15
-        versionName = "0.14.0"
+        versionCode = 16
+        versionName = "0.15.0"
     }
 
     // Release signing comes from the environment only (CI secrets / your shell); never from the repo.
