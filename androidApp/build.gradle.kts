@@ -8,17 +8,34 @@ plugins {
 
 android {
     namespace = "dev.hnm.workbench.android"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
-        applicationId = "dev.hnm.workbench.android"
+        applicationId = "com.asoc.hafxstudio"
         minSdk = 31 // VibratorManager + VibrationEffect.Composition primitives
-        targetSdk = 34
+        targetSdk = 36
         versionCode = 16
         versionName = "0.15.0"
     }
 
+    // Release signing comes from the environment only (CI secrets / your shell); never from the repo.
+    // Without HAFX_KEYSTORE_PATH the release build is signed as before (or unsigned).
+    val uploadKsPath = System.getenv("HAFX_KEYSTORE_PATH")
+    signingConfigs {
+        if (!uploadKsPath.isNullOrBlank()) {
+            create("upload") {
+                storeFile = file(uploadKsPath)
+                storePassword = System.getenv("HAFX_KEYSTORE_PASSWORD")
+                keyAlias = System.getenv("HAFX_KEY_ALIAS")
+                keyPassword = System.getenv("HAFX_KEY_PASSWORD")
+            }
+        }
+    }
+
     buildTypes {
+        getByName("release") {
+            signingConfigs.findByName("upload")?.let { signingConfig = it }
+        }
         getByName("debug") {
             isMinifyEnabled = false
         }
