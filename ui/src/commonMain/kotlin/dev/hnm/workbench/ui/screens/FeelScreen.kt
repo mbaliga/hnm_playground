@@ -10,18 +10,22 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -114,9 +118,9 @@ fun FeelScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Choose an effect, hear and feel it, then open it to make it yours.", color=HyleRoles.Muted, fontSize=13.sp)
-            if(state.importFile != null) Button(onClick={state.importFile?.invoke()}) { Text("Import effect or backup") }
             Text("Feel", color = HyleRoles.OnSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+            Text("Choose an effect, hear and feel it, then open it to make it yours.", color=HyleRoles.Muted, fontSize=13.sp)
+            if(state.importFile != null) TextButton(onClick={state.importFile?.invoke()}, contentPadding=PaddingValues(0.dp)) { Text("Import effect or backup") }
         }
         if (showSearch) {
             item {
@@ -197,7 +201,7 @@ fun FeelScreen(
         if (query.isNotBlank() && yours.none(::matches) && builtIns.none(::matches) && StarterEffects.ALL.none(::matches)) {
             item { Text("No matching effects. Try a different name.", color = HyleRoles.OnSurface) }
         }
-        item {
+        if (onSelfTest != null) item {
             SelfTestRow(onSelfTest = onSelfTest)
         }
     }
@@ -230,14 +234,15 @@ fun FeelScreen(
             text = {
                 Text(
                     json,
+                    modifier = Modifier.heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
                     fontFamily = FontFamily.Monospace,
                     fontSize = 10.sp,
                     color = HyleRoles.OnSurface,
                 )
             },
             confirmButton = {
-                Row {
-                    Button(onClick = { state.shareExport?.invoke(json) }, enabled = state.shareExport != null) { Text("Share") }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (state.shareExport != null) Button(onClick = { state.shareExport?.invoke(json) }) { Text("Share") }
                     Button(onClick = { exportPreview = null }) { Text("Close") }
                 }
             },
@@ -313,9 +318,9 @@ private fun PatternCard(
                     Text("›", color = HyleRoles.PrimaryAction, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Row {
+            Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onFeel) { Text(if(dev.hnm.workbench.core.companion.WristPatterns.hasSound(pattern)) { if(dev.hnm.workbench.core.companion.WristPatterns.hasHaptics(pattern)) "Hear & feel" else "Hear" } else "Feel") }
-                Button(onClick = { showMenu = true }) { Text("More") }
+                OutlinedButton(onClick = { showMenu = true }) { Text("More") }
                 if (attribution != null) TextButton(onClick = { showReference = true }) { Text("Reference") }
             }
             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
@@ -335,16 +340,8 @@ private fun PatternCard(
 }
 
 @Composable
-private fun SelfTestRow(onSelfTest: (() -> Unit)?) {
-    Button(
-        onClick = { onSelfTest?.invoke() },
-        enabled = onSelfTest != null,
-        modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = HyleRoles.OnSurface),
-    ) {
-        Text(
-            if (onSelfTest != null) "▶ Vibration self-test" else "▶ Self-test (device only)",
-            fontSize = 13.sp,
-        )
+private fun SelfTestRow(onSelfTest: () -> Unit) {
+    OutlinedButton(onClick = onSelfTest, modifier = Modifier.fillMaxWidth()) {
+        Text("▶ Vibration self-test", fontSize = 13.sp)
     }
 }

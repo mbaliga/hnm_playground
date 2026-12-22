@@ -89,7 +89,7 @@ fun TexturePalette(state: EditorState, modifier: Modifier = Modifier) {
                 TextureTile(
                     field = field,
                     velocity = velocity.toDouble(),
-                    onClick = { state.load(TextureFields.toPattern(field, duration = 0.5, velocity = velocity.toDouble())) },
+                    onClick = { state.pick(TextureFields.toPattern(field, duration = 0.5, velocity = velocity.toDouble())) },
                 )
             }
         }

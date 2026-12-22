@@ -41,7 +41,7 @@ fun MotionPalette(state: EditorState, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (primitive in MotionPrimitive.entries) {
-                MotionTile(primitive, onClick = { state.load(MotionPrimitives.toPattern(primitive)) })
+                MotionTile(primitive, onClick = { state.pick(MotionPrimitives.toPattern(primitive)) })
             }
         }
         Text(

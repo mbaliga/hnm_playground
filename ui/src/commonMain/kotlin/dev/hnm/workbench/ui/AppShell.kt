@@ -11,7 +11,10 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -41,6 +44,7 @@ import dev.hnm.workbench.ui.screens.MakeSourceScreen
 import dev.hnm.workbench.ui.theme.HyleColors
 import dev.hnm.workbench.ui.theme.HyleRoles
 import dev.hnm.workbench.ui.theme.HyleTokens
+import dev.hnm.workbench.ui.theme.WorkbenchTheme
 
 /**
  * The single-activity shell (UX brief §3.1/§3.2 D1/D2): three tabs — Feel (home), Make, Device — plus
@@ -56,14 +60,15 @@ fun AppShell(
     onReplayOnboarding: (() -> Unit)? = null,
     onReplaySplash: (() -> Unit)? = null,
     reducedMotion: Boolean = false,
+    initialTab: AppTab = AppTab.FEEL,
     modifier: Modifier = Modifier,
 ) {
     val routeSaver = Saver<AppRoute, String>(
         save = { when(it) { is AppRoute.Tab -> "tab:${it.tab.name}"; is AppRoute.MakeSource -> "source:${it.kind.name}"; AppRoute.Editor -> "editor" } },
         restore = { value -> when { value.startsWith("tab:") -> AppRoute.Tab(AppTab.valueOf(value.substringAfter(':'))); value.startsWith("source:") -> AppRoute.MakeSource(MakeSourceKind.valueOf(value.substringAfter(':'))); else -> AppRoute.Editor } },
     )
-    var route by rememberSaveable(stateSaver = routeSaver) { mutableStateOf<AppRoute>(AppRoute.Tab(AppTab.FEEL)) }
-    var returnTab by rememberSaveable { mutableStateOf(AppTab.FEEL) }
+    var route by rememberSaveable(stateSaver = routeSaver) { mutableStateOf<AppRoute>(AppRoute.Tab(initialTab)) }
+    var returnTab by rememberSaveable { mutableStateOf(initialTab) }
 
     fun switchTab(tab: AppTab) {
         val current = route
@@ -85,7 +90,10 @@ fun AppShell(
         route = AppRoute.MakeSource(kind)
     }
 
-    Column(modifier.fillMaxSize()) {
+    WorkbenchTheme {
+    // Edge to edge is not optional on Android 15+: paint behind the system bars, keep controls clear of
+    // them, of cutouts and of the keyboard. On desktop these insets are zero.
+    Column(modifier.fillMaxSize().background(HyleRoles.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
     PlaybackBar(state)
     Box(Modifier.weight(1f)) {
     when (val r = route) {
@@ -106,7 +114,6 @@ fun AppShell(
         }
         is AppRoute.Tab -> {
             Scaffold(
-                modifier = modifier,
                 containerColor = HyleRoles.Background,
                 bottomBar = {
                     TabBar(selected = r.tab, onSelect = ::switchTab)
@@ -172,6 +179,7 @@ fun AppShell(
     }
 }
 
+}
 }
 }
 

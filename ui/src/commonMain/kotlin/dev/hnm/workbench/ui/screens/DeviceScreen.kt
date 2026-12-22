@@ -10,18 +10,22 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -64,7 +68,7 @@ fun DeviceScreen(
         }
         item {
             Text("Playback: ${state.playbackDeviceName}", color = HyleRoles.OnSurface, fontSize = 18.sp)
-            Text(if (state.playbackCapabilities != null) "Reported by this device; actuator type is an estimate. Reference profiles below do not change this endpoint." else "Open HAfx on a supported device to inspect its playback capabilities.", color = HyleRoles.Muted, fontSize = 13.sp)
+            Text(if (state.playbackCapabilities != null) "Reported by this device; actuator type is an estimate. Reference profiles below do not change this endpoint." else "This computer has no vibration motor, so haptics are played as sound. The previews below use reference data.", color = HyleRoles.Muted, fontSize = 13.sp)
         }
         item {
             val c = state.playbackCapabilities
@@ -74,7 +78,7 @@ fun DeviceScreen(
                     else "actuator: ${c.actuatorType}\n" +
                         "amplitude control: ${yn(c.hasAmplitudeControl)}\n" +
                         "composition primitives: ${c.supportedPrimitives.size}\n" +
-                        "frequency control: ${yn(c.hasFrequencyControl)} (Android envelope/PWLE needs API 36)\n" +
+                        "frequency control: ${yn(c.hasFrequencyControl)}\n" +
                         "interface feels: ${state.interfaceFeelLevel}",
                     color = HyleRoles.OnSurface,
                     fontSize = 12.sp,
@@ -83,52 +87,36 @@ fun DeviceScreen(
                 )
             }
         }
-        item {
-            Button(
-                onClick = { report = onCaptureDeviceReport?.invoke() },
-                enabled = onCaptureDeviceReport != null,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.buttonColors(containerColor = HyleRoles.PrimaryAction),
-            ) {
-                Text(
-                    if (onCaptureDeviceReport != null) "Capture device capability report" else "Capture report (device only)",
-                    fontSize = 13.sp,
-                )
+        if (onCaptureDeviceReport != null) item {
+            OutlinedButton(onClick = { report = onCaptureDeviceReport() }, modifier = Modifier.fillMaxWidth()) {
+                Text("Show full device report", fontSize = 13.sp)
             }
         }
         report?.let { r ->
             item {
                 GlassSurface(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        r,
-                        color = HyleRoles.Muted,
-                        fontSize = 10.sp,
-                        fontFamily = FontFamily.Monospace,
-                        modifier = Modifier.padding(14.dp),
-                    )
+                    Column(Modifier.padding(14.dp)) {
+                        SelectionContainer {
+                            Text(r, color = HyleRoles.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+                        }
+                        state.shareExport?.let { share ->
+                            Button(onClick = { share(r) }, modifier = Modifier.padding(top = 8.dp)) { Text("Share report") }
+                        }
+                    }
                 }
             }
         }
 
         item {
             Text("Files & backup", color=HyleRoles.OnSurface, fontSize=16.sp)
-            Button(onClick={state.importFile?.invoke()}, enabled=state.importFile != null, modifier=Modifier.fillMaxWidth()) { Text("Import effect or library") }
-            Button(onClick={state.backupLibrary()}, enabled=state.exportFile != null, modifier=Modifier.fillMaxWidth()) { Text("Back up library to file") }
-            Button(onClick={state.attachSearchText?.invoke()}, enabled=state.attachSearchText != null, modifier=Modifier.fillMaxWidth()) { Text("Attach text for watch search") }
-            Text("Use a UTF-8 text file up to 2,000 characters. Save and send the current effect, then open Search lab on the watch. Attached text is included in exports and transfers.", color=HyleRoles.Muted)
-            Text("Native JSON keeps sound, vibration and references. Import adds copies without replacing your draft. Back up before uninstalling.", color=HyleRoles.Muted)
+            OutlinedButton(onClick={state.importFile?.invoke()}, enabled=state.importFile != null, modifier=Modifier.fillMaxWidth()) { Text("Import effect or library") }
+            OutlinedButton(onClick={state.backupLibrary()}, enabled=state.exportFile != null, modifier=Modifier.fillMaxWidth()) { Text("Back up library to file") }
+            Text("HAfx files keep sound, vibration and references. Import adds copies without replacing your draft. Back up before uninstalling.", color=HyleRoles.Muted)
             if(state.recoveryBackupAvailable) Button(onClick={state.exportRecoveryBackup?.invoke()}, modifier=Modifier.fillMaxWidth()) { Text("Export original recovery file") }
             if(state.recoveryAvailable) Button(onClick={confirmRecovery=true}, modifier=Modifier.fillMaxWidth()) { Text("Recover unreadable library") }
         }
         item { Text("Compatibility preview · reference data", color = HyleRoles.OnSurface, fontSize = 16.sp) }
         item { DeviceHeroCard(state) }
-        item {
-            Button(onClick = { state.sendCurrent() }, enabled = state.sendToCompanion != null, modifier = Modifier.fillMaxWidth()) { Text("Save and send current effect to watch") }
-            Text(state.companionConnection, color=HyleRoles.OnSurface, fontSize=13.sp)
-            Button(onClick={state.refreshCompanion?.invoke()}, enabled=state.refreshCompanion != null) { Text("Check connection & delivery") }
-            Text(state.companionStatus, color = HyleRoles.OnSurface, fontSize = 13.sp)
-            Text("Wear OS transfers may route through Google services. Receiving an effect never starts playback.", color = HyleRoles.Muted, fontSize = 13.sp)
-        }
         item {
             Text(
                 "Preferences",
@@ -137,6 +125,23 @@ fun DeviceScreen(
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(top = 8.dp),
             )
+        }
+        item {
+            Row(
+                Modifier.fillMaxWidth()
+                    .toggleable(state.instantFeel, role = Role.Switch) { state.instantFeel = it },
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("Feel changes straight away", color = HyleRoles.OnSurface, fontSize = 13.sp)
+                    Text(
+                        "Plays an effect when you choose it, make it or let go of a slider.",
+                        color = HyleRoles.Muted,
+                        fontSize = 12.sp,
+                    )
+                }
+                Switch(checked = state.instantFeel, onCheckedChange = null)
+            }
         }
         item {
             Column {

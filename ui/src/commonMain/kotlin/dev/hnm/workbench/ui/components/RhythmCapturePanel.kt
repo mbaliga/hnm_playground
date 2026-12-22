@@ -80,6 +80,7 @@ fun RhythmCapturePanel(state: EditorState, modifier: Modifier = Modifier) {
             Button(
                 onClick = {
                     state.startOrTap(System.currentTimeMillis())
+                    state.tickRhythm()
                     tapEpoch++
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = WorkbenchColors.Primary),
@@ -90,12 +91,13 @@ fun RhythmCapturePanel(state: EditorState, modifier: Modifier = Modifier) {
             OutlinedButton(
                 onClick = {
                     state.loadCapturedRhythm()
+                    state.feelChange()
                     tapEpoch++
                 },
                 enabled = taps.size >= 2,
                 modifier = Modifier.height(44.dp),
             ) {
-                Text("Load ↓", fontSize = 12.sp)
+                Text("Use this", fontSize = 12.sp)
             }
             OutlinedButton(
                 onClick = {

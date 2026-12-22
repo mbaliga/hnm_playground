@@ -7,13 +7,14 @@ package dev.hnm.workbench.ui.nav
  */
 enum class AppTab { FEEL, MAKE, DEVICE }
 
-/** Make's five generative source mini-flows (UX brief §6.2). */
-enum class MakeSourceKind(val title: String) {
-    MATERIAL("Material"),
-    TEXTURE("Texture"),
-    MOTION("Motion"),
-    RHYTHM("Rhythm"),
-    BLEND("Blend"),
+/** Make's source mini-flows (UX brief §6.2). */
+enum class MakeSourceKind(val title: String, val blurb: String) {
+    SOUND("From a sound", "Turn a recording into haptics"),
+    RHYTHM("Rhythm", "Tap it out with a finger"),
+    MATERIAL("Material", "Strike glass, wood, metal"),
+    TEXTURE("Texture", "Run over rough or smooth"),
+    MOTION("Motion", "Bounce, settle, spin"),
+    BLEND("Blend", "Walk from one feel to another"),
 }
 
 sealed interface AppRoute {

@@ -80,7 +80,7 @@ fun NavigatorPanel(state: EditorState, modifier: Modifier = Modifier) {
                 SparkTile(
                     label = "${(field.roughness * 100).toInt()}%",
                     samples = samples,
-                    onClick = { state.load(TextureFields.toPattern(field)) },
+                    onClick = { state.pick(TextureFields.toPattern(field)) },
                 )
             }
         }
@@ -113,7 +113,7 @@ fun NavigatorPanel(state: EditorState, modifier: Modifier = Modifier) {
                 SparkTile(
                     label = "${i + 1}",
                     samples = samples,
-                    onClick = { state.load(motionPatterns[i]) },
+                    onClick = { state.pick(motionPatterns[i]) },
                 )
             }
         }

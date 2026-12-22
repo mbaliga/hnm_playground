@@ -27,7 +27,12 @@ class AndroidPatternPlayer(
     private val mutableStatus = MutableStateFlow(PlaybackStatus())
     override val status = mutableStatus.asStateFlow()
 
-    override fun play(pattern: HapticAudioPattern) {
+    override fun play(pattern: HapticAudioPattern) = start(pattern, null, 48_000)
+
+    override fun playWith(pattern: HapticAudioPattern, recording: FloatArray, sampleRate: Int) =
+        start(pattern, recording, sampleRate)
+
+    private fun start(pattern: HapticAudioPattern, recording: FloatArray?, sampleRate: Int) {
         stop()
         val session = generation
         mutableStatus.value = PlaybackStatus(true, "Preparing ${pattern.name}")
@@ -45,23 +50,24 @@ class AndroidPatternPlayer(
                     val commands = renderer.scheduleHaptics(pattern, capabilities)
                     val hasAudio = pattern.tracks.any { it is dev.hnm.workbench.core.ir.AudioTrack && !it.muted && it.events.isNotEmpty() } ||
                         pattern.couplings.any { it.mode == dev.hnm.workbench.core.ir.CouplingMode.HAPTICS_DRIVES_AUDIO }
-                    val samples = if (hasAudio) renderer.renderAudio(pattern, 48_000).readAll() else FloatArray(0)
+                    val samples = recording
+                        ?: if (hasAudio) renderer.renderAudio(pattern, sampleRate).readAll() else FloatArray(0)
                     commands to samples
                 }
                 ensureActive()
                 if (session != generation) return@launch
                 // Audio allocation/writing happens before either output is started.
-                audio.prepare(prepared.second, 48_000)
+                audio.prepare(prepared.second, sampleRate)
                 audio.requestFocus(context) { stop() }
                 mutableStatus.value = PlaybackStatus(true, "Playing ${pattern.name}")
                 var hapticError: String? = null
-                if(dev.hnm.workbench.core.companion.WristPatterns.hasHaptics(pattern)) AndroidHaptics.playPattern(vibrator, pattern, prepared.first, handler) { message ->
+                if (dev.hnm.workbench.core.companion.WristPatterns.hasHaptics(pattern)) AndroidHaptics.playPattern(vibrator, pattern, prepared.first, handler) { message ->
                     hapticError = message
                     mutableStatus.value = PlaybackStatus(true, message)
                     onMessage(message)
                 }
                 audio.start()
-                delay((maxOf(PatternSafety.duration(pattern), prepared.second.size / 48_000.0) * 1000).toLong() + 100)
+                delay((maxOf(PatternSafety.duration(pattern), prepared.second.size / sampleRate.toDouble()) * 1000).toLong() + 100)
                 if (session == generation) {
                     cancelOutputs()
                     mutableStatus.value = PlaybackStatus(false, hapticError ?: "Ready")

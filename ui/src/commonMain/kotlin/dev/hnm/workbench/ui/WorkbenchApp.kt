@@ -14,10 +14,12 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
@@ -43,6 +45,11 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.hnm.workbench.ui.components.AssistantPanel
@@ -167,7 +174,7 @@ private fun NarrowLayout(state: EditorState, onBack: (() -> Unit)?) {
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             EditorTopBar(state, onBack)
-            WalkthroughCard()
+            WalkthroughCard(initiallyOpen = false)
             AssistantPanel(state)
             HorizontalDivider(color = WorkbenchColors.Grid)
             TimelineView(state)
@@ -203,7 +210,7 @@ private fun WideLayout(state: EditorState, onBack: (() -> Unit)?) {
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 EditorTopBar(state, onBack)
-                WalkthroughCard()
+                WalkthroughCard(initiallyOpen = state.isNewcomer)
                 AssistantPanel(state)
                 HorizontalDivider(color = WorkbenchColors.Grid)
                 TimelineView(state)
@@ -279,8 +286,8 @@ private fun ScreenPanel(modifier: Modifier = Modifier, content: @Composable () -
 
 /**
  * Editor top bar (recorder2 .statusbar, extended for Phase 4): back arrow (when hosted inside
- * [dev.hnm.workbench.ui.AppShell]'s Editor route) or the recording dot otherwise, the pattern name
- * (tap to rename), event counts, and undo/redo.
+ * [dev.hnm.workbench.ui.AppShell]'s Editor route), the pattern name (tap to rename) with its event
+ * counts, and undo/redo.
  */
 @Composable
 private fun EditorTopBar(state: EditorState, onBack: (() -> Unit)?) {
@@ -289,57 +296,52 @@ private fun EditorTopBar(state: EditorState, onBack: (() -> Unit)?) {
     Row(
         Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        if (onBack != null) {
+        if (onBack != null) BarKey("←", "Back", onClick = onBack) else Text("EDIT", color = WorkbenchColors.Muted, fontSize = 11.sp)
+        Column(
+            Modifier.weight(1f).heightIn(min = 48.dp).clickable(onClickLabel = "Rename") { renaming = true },
+            verticalArrangement = Arrangement.Center,
+        ) {
+            Text(state.pattern.name, color = WorkbenchColors.Ink, fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(
-                "←",
-                color = WorkbenchColors.Icon,
-                fontSize = 18.sp,
-                modifier = Modifier.clickable(onClick = onBack).padding(end = 2.dp),
+                "${state.hapticEvents.size} haptic · ${state.audioEvents.size} sound · tap to rename",
+                color = WorkbenchColors.InkDim,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-        } else {
-            Text("EDIT", color = WorkbenchColors.Muted, fontSize = 11.sp)
         }
-        Text(
-            state.pattern.name.uppercase(),
-            color = WorkbenchColors.InkDim,
-            fontSize = 12.sp,
-            letterSpacing = 0.12.sp,
-            modifier = Modifier.weight(1f).clickable { renaming = true },
-        )
-        Text(
-            "${state.hapticEvents.size}H · ${state.audioEvents.size}A",
-            color = WorkbenchColors.InkDim,
-            fontSize = 12.sp,
-        )
         // Technical-workspace-only: Edit-as-JSON is a power-user tool, hidden in the default Vibe mode.
-        if (state.workspaceMode == WorkspaceMode.TECHNICAL) {
-            Text(
-                "{ }",
-                color = WorkbenchColors.Icon,
-                fontSize = 12.sp,
-                modifier = Modifier.clickable { editingJson = true },
-            )
-        }
-        Text(
-            "↶",
-            color = if (state.canUndo) WorkbenchColors.Icon else WorkbenchColors.Muted,
-            fontSize = 16.sp,
-            modifier = Modifier.clickable(enabled = state.canUndo) { state.undo() },
-        )
-        Text(
-            "↷",
-            color = if (state.canRedo) WorkbenchColors.Icon else WorkbenchColors.Muted,
-            fontSize = 16.sp,
-            modifier = Modifier.clickable(enabled = state.canRedo) { state.redo() },
-        )
+        if (state.workspaceMode == WorkspaceMode.TECHNICAL) BarKey("{ }", "Edit as JSON") { editingJson = true }
+        BarKey("↶", "Undo", enabled = state.canUndo) { state.undo(); state.feelChange() }
+        BarKey("↷", "Redo", enabled = state.canRedo) { state.redo(); state.feelChange() }
     }
     if (renaming) {
         RenamePatternDialog(state = state, onDismiss = { renaming = false })
     }
     if (editingJson) {
         EditAsJsonSheet(state = state, onDismiss = { editingJson = false })
+    }
+}
+
+/** A top-bar key: a glyph with a full-size touch target and a spoken name. */
+@Composable
+private fun BarKey(glyph: String, name: String, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(
+        Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .clickable(enabled = enabled, onClickLabel = name, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = name },
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            glyph,
+            color = if (enabled) WorkbenchColors.Ink else WorkbenchColors.Muted,
+            fontSize = 18.sp,
+            modifier = Modifier.clearAndSetSemantics {},
+        )
     }
 }
 
@@ -454,7 +456,7 @@ private fun KeypadSlab(state: EditorState) {
         }
         if (!state.canPlay) {
             Text(
-                "▶ Play runs on a device with an actuator",
+                "Nothing here can play sound or vibration",
                 color = WorkbenchColors.InkDim,
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 6.dp),

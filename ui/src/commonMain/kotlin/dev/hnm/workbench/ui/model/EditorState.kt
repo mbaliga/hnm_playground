@@ -7,6 +7,10 @@ import androidx.compose.runtime.setValue
 import dev.hnm.workbench.core.design.HybridPatternGenerator
 import dev.hnm.workbench.core.design.PatternGenerator
 import dev.hnm.workbench.core.design.RhythmCapture
+import dev.hnm.workbench.core.design.SoundAnalysis
+import dev.hnm.workbench.core.design.SoundClip
+import dev.hnm.workbench.core.design.SoundFeel
+import dev.hnm.workbench.core.design.SoundToHaptics
 import dev.hnm.workbench.core.design.Tap
 import dev.hnm.workbench.core.design.Variations
 import dev.hnm.workbench.core.device.DeviceProfile
@@ -15,6 +19,7 @@ import dev.hnm.workbench.core.dsp.PatternTiming
 import dev.hnm.workbench.core.export.AhapExporter
 import dev.hnm.workbench.core.export.AhapImporter
 import dev.hnm.workbench.core.export.KotlinVibrationEffectExporter
+import dev.hnm.workbench.core.export.WaveformJsonExporter
 import dev.hnm.workbench.core.ir.AudioEvent
 import dev.hnm.workbench.core.ir.AudioTrack
 import dev.hnm.workbench.core.ir.Continuous
@@ -36,8 +41,18 @@ import dev.hnm.workbench.core.playback.InterfaceFeelLevel
 import dev.hnm.workbench.core.playback.PatternPlayer
 import kotlinx.coroutines.delay
 
-/** The format shown in the export panel. */
-enum class ExportKind { JSON, KOTLIN, AHAP }
+/**
+ * The format shown in the export panel. Android appends its own extension when it knows a file's type but
+ * not its name, so `.kt` and `.ahap` go out as plain bytes to keep theirs.
+ */
+enum class ExportKind(val label: String, val fileSuffix: String, val mime: String) {
+    JSON("HAfx file", ".hafx.json", "application/json"),
+    KOTLIN("Android code", ".kt", "application/octet-stream"),
+    AHAP("Apple AHAP", ".ahap", "application/octet-stream"),
+
+    /** Android's createWaveform arrays as a file; Clackpad imports it as a custom key haptic. */
+    WAVEFORM("Waveform", ".waveform.json", "application/json"),
+}
 
 /**
  * Which editing surface the Editor shows (UX brief §5, onboarding beat 5). `VIBE` is the default and
@@ -180,15 +195,13 @@ class EditorState(
     /** Whether playback is even possible in this host (drives the Play button's enabled state). */
     val canPlay: Boolean get() = player !== PatternPlayer.None
 
-    /** Durable workspace and companion feedback, shared by the phone and desktop UI. */
+    /** Durable workspace feedback, shared by the phone and desktop UI. */
     var libraryVersion by mutableStateOf(0)
     var workspaceMessage by mutableStateOf<String?>(null)
-    var companionConnection by mutableStateOf("Checking companion…")
-    var refreshCompanion: (() -> Unit)? = null
-    var companionStatus by mutableStateOf("Save an effect, then send it to your watch")
-    var sendToCompanion: ((HapticAudioPattern) -> Unit)? = null
     var shareExport: ((String) -> Unit)? = null
-    var attachSearchText: (() -> Unit)? = null
+
+    /** "Share" on a phone; a desktop host copies to the clipboard instead. */
+    var shareLabel: String = "Share"
     var importFile: (() -> Unit)? = null
     var exportFile: ((String, String, ByteArray) -> Unit)? = null
     var recoveryAvailable by mutableStateOf(false)
@@ -199,7 +212,7 @@ class EditorState(
     fun exportNative() {
         runCatching {
             val snapshot=dev.hnm.workbench.core.companion.PatternTransfer.revise(pattern,"export")
-            exportFile?.invoke("hafx-effect.json","application/json",PatternSerialization.encode(snapshot).encodeToByteArray())
+            exportFile?.invoke(fileName(ExportKind.JSON.fileSuffix),"application/json",PatternSerialization.encode(snapshot).encodeToByteArray())
         }.onFailure { workspaceMessage="Could not export effect: ${it.message}" }
     }
     fun shareCurrentExport() {
@@ -214,7 +227,7 @@ class EditorState(
             require(dev.hnm.workbench.core.companion.WristPatterns.hasSound(pattern)) { "This effect has no sound layer" }
             require(pattern.tracks.filterIsInstance<AudioTrack>().none { t -> t.events.any { it is dev.hnm.workbench.core.ir.SampleEvent } }) { "Sample assets are not available" }
             dev.hnm.workbench.core.export.WavExporter.exportAudio(pattern)
-        }.onSuccess { exportFile?.invoke("hafx-sound.wav", "audio/wav", it) }
+        }.onSuccess { exportFile?.invoke(fileName(".wav"), "audio/wav", it) }
          .onFailure { workspaceMessage = "Could not export sound: ${it.message}" }
     }
 
@@ -224,9 +237,79 @@ class EditorState(
     fun playCurrent() = audition(pattern)
     fun audition(effect: HapticAudioPattern) = player.play(effect)
     fun stopPlayback() { player.stop(); chrome.busy = false }
-    fun sendCurrent() {
-        val saved = saveToLibrary() ?: return
-        sendToCompanion?.invoke(saved)
+
+    /**
+     * Whether choosing or changing something plays it straight away. This is what makes the tool a
+     * conversation with the motor rather than a form with a Play button; it can be switched off on the
+     * Device tab. Nothing ever plays without a touch on a control.
+     */
+    var instantFeel by mutableStateOf(true)
+
+    /** Load a tile the person just chose, and let them feel it. */
+    fun pick(effect: HapticAudioPattern) { load(effect); feelChange() }
+
+    /** Play the current effect after a finished edit. */
+    fun feelChange() { if (instantFeel && canPlay) playCurrent() }
+
+    /** The end of a slider drag: one undo step, then feel the result. */
+    fun finishEdit() { commitEdit(); feelChange() }
+
+    /** True until something of the person's own is saved; decides how much the app explains itself. */
+    val isNewcomer: Boolean get() = library.all().all { it in BuiltInPatterns.ALL }
+
+    // --- from a sound -------------------------------------------------------
+
+    /** Opens the host's audio file picker, which answers through [soundLoading] and [onSoundPicked]. */
+    var pickSound: (() -> Unit)? = null
+    var soundBusy by mutableStateOf(false)
+        private set
+    var soundError by mutableStateOf<String?>(null)
+        private set
+    var sound by mutableStateOf<SoundAnalysis?>(null)
+        private set
+    var soundFeel by mutableStateOf(SoundFeel())
+        private set
+
+    /** Play the picked recording along with its haptics. The recording itself is never saved. */
+    var playSoundToo by mutableStateOf(true)
+    private var soundClip: SoundClip? = null
+    private var soundTracks: List<dev.hnm.workbench.core.ir.Track>? = null
+
+    fun soundLoading() { soundBusy = true; soundError = null }
+
+    fun onSoundPicked(clip: SoundClip, analysis: SoundAnalysis) {
+        soundBusy = false
+        soundClip = clip
+        sound = analysis
+        shapeSound(soundFeel)
+        if (instantFeel && canPlay) feelSound()
+    }
+
+    fun onSoundFailed(message: String) { soundBusy = false; soundError = message }
+
+    /** Rebuild the effect from the picked sound with new slider positions. */
+    fun shapeSound(feel: SoundFeel) {
+        soundFeel = feel
+        val source = sound ?: return
+        runCatching { SoundToHaptics.toPattern(source, feel) }
+            .onSuccess { soundError = null; soundTracks = it.tracks; load(it) }
+            .onFailure { soundError = it.message }
+    }
+
+    /** The current effect, with the recording under it while it is still the one just picked. */
+    fun feelSound() {
+        val clip = soundClip
+        if (clip != null && playSoundToo && pattern.tracks == soundTracks) {
+            player.playWith(pattern, clip.samples.trimmedTo(clip, sound), clip.sampleRate)
+        } else playCurrent()
+    }
+
+    /** The haptics skip leading silence, so the recording has to skip the same stretch. */
+    private fun FloatArray.trimmedTo(clip: SoundClip, analysis: SoundAnalysis?): FloatArray {
+        if (analysis == null) return this
+        val from = (analysis.startSeconds * clip.sampleRate).toInt().coerceIn(0, size)
+        val to = (from + (analysis.seconds * clip.sampleRate).toInt()).coerceIn(from, size)
+        return copyOfRange(from, to)
     }
 
     // --- interface feel (UX brief §3.3) -------------------------------------
@@ -273,19 +356,21 @@ class EditorState(
     /**
      * Generate (or edit) from a natural-language prompt. Routes through [generator]: if the prompt
      * reads as an edit ("softer", "longer") it adjusts the current pattern; otherwise it creates one.
-     * Leaves audition to an explicit user action, including when generated content contains audio.
+     * Returns whether there is a new result; playing it is the caller's decision.
      */
-    suspend fun generate(prompt: String) {
-        if (prompt.isBlank()) return
+    suspend fun generate(prompt: String): Boolean {
+        if (prompt.isBlank()) return false
         isGenerating = true
         try {
             val result = generator.generate(prompt, pattern)
             load(result.pattern)
             assistantMessage = result.explanation
             lastPrompt = prompt
-            // Generation remains silent until the user deliberately auditions the result.
+            // Silent by itself: the panel plays the result only after the person asked for one.
+            return true
         } catch (t: Throwable) {
             assistantMessage = "Couldn't generate that: ${t.message ?: "unknown error"}. Try simpler words like \"sharp tap\" or \"soft buzz\"."
+            return false
         } finally {
             isGenerating = false
         }
@@ -355,6 +440,11 @@ class EditorState(
         }
         val t = (nowMs - captureStartMs) / 1000.0
         capturedTaps.add(Tap(t, pressure = 1.0))
+    }
+
+    /** Each tap on the pad is felt as it lands, so the rhythm is recorded by hand rather than by eye. */
+    fun tickRhythm() {
+        if (instantFeel && canPlay) audition(RhythmCapture.fromTaps(listOf(Tap(0.0, 1.0)), name = "Tap"))
     }
 
     fun clearCapture() {
@@ -575,9 +665,14 @@ class EditorState(
         select(0)
     }
 
+    /** Counts whole-effect loads, so a screen can tell whether something was chosen since it opened. */
+    var loads by mutableStateOf(0)
+        private set
+
     /** Replace the whole pattern (e.g. when loading a motion primitive or library entry). */
     fun load(newPattern: HapticAudioPattern) {
         dev.hnm.workbench.core.companion.PatternSafety.validate(newPattern)
+        loads++
         setPattern(newPattern)
         variationSeed = 1
         select(if (hapticEventsOf(newPattern).isNotEmpty()) 0 else null)
@@ -606,7 +701,22 @@ class EditorState(
         ExportKind.JSON -> PatternSerialization.encode(pattern)
         ExportKind.KOTLIN -> KotlinVibrationEffectExporter.export(pattern, capabilities)
         ExportKind.AHAP -> AhapExporter.export(pattern)
+        ExportKind.WAVEFORM -> runCatching { WaveformJsonExporter.export(pattern) }.getOrElse { it.message.orEmpty() }
     }
+
+    /** Write the format on screen to a file the person chooses. */
+    fun saveCurrentExport() {
+        if (exportKind == ExportKind.JSON) return exportNative()
+        runCatching {
+            if (exportKind == ExportKind.WAVEFORM) WaveformJsonExporter.export(pattern) else exportText()
+        }.onSuccess { exportFile?.invoke(fileName(exportKind.fileSuffix), exportKind.mime, it.encodeToByteArray()) }
+            .onFailure { workspaceMessage = "Could not export: ${it.message}" }
+    }
+
+    /** The effect's name as a safe file name, so a folder of exports stays readable. */
+    fun fileName(suffix: String): String =
+        pattern.name.lowercase().map { if (it.isLetterOrDigit()) it else '-' }.joinToString("")
+            .replace(Regex("-+"), "-").trim('-').take(60).ifEmpty { "effect" } + suffix
 
     val scheduleSummary: String
         get() = DefaultPatternRenderer().scheduleHaptics(pattern, capabilities)
