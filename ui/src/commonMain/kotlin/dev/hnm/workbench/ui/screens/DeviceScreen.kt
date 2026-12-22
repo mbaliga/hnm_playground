@@ -70,7 +70,8 @@ fun DeviceScreen(
             Text("Playback: ${state.playbackDeviceName}", color = HyleRoles.OnSurface, fontSize = 18.sp)
             Text(if (state.playbackCapabilities != null) "Reported by this device; actuator type is an estimate. Reference profiles below do not change this endpoint." else state.noMotorNote, color = HyleRoles.Muted, fontSize = 13.sp)
         }
-        item {
+        // Where effects are drawn instead of felt, the line above has said it all.
+        if (state.playbackCapabilities != null || !state.showsPlayback) item {
             val c = state.playbackCapabilities
             GlassSurface(modifier = Modifier.fillMaxWidth()) {
                 Text(

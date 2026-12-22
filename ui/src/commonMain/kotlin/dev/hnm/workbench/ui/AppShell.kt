@@ -230,7 +230,7 @@ private fun LargeLayout(
         Stage(
             state = state, selected = tab, onSelect = { if (source != null && it == AppTab.MAKE) onBackToMake() else onSelect(it) },
             onOpenEditor = { onOpenEditor(tab) },
-            height = (maxHeight * 0.26f).coerceIn(110.dp, 300.dp),
+            height = if (tab == AppTab.DEVICE) null else (maxHeight * 0.26f).coerceIn(110.dp, 300.dp),
             onFeel = { if (source == MakeSourceKind.SOUND) state.feelSound() else state.playCurrent() },
         )
         Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {

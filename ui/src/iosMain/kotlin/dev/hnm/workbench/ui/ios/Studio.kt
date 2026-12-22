@@ -49,6 +49,7 @@ import platform.UniformTypeIdentifiers.UTTypeAudio
 import platform.UniformTypeIdentifiers.UTTypeAudiovisualContent
 import platform.UniformTypeIdentifiers.UTTypeData
 import platform.UniformTypeIdentifiers.UTTypeJSON
+import platform.UniformTypeIdentifiers.conformsToType
 import platform.posix.uname
 import platform.posix.utsname
 

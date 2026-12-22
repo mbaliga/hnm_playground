@@ -14,6 +14,9 @@
 - **`:androidApp`** and **`:androidRuntime`** — the Android app and its motor, sound and storage code; see
   [ANDROID.md](ANDROID.md). Wired in only when the Android SDK is available.
 
+- **`iosApp/`** — the Xcode project for iPhone and iPad; its code is in `ui/src/iosMain`, see [IOS.md](IOS.md). The iOS
+  targets are wired in only with `ENABLE_IOS=1`.
+
 Controller backends (`:backend-desktop`) are described below and not built yet.
 
 ## The critical seam (why this split matters)

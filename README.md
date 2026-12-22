@@ -10,9 +10,10 @@
 
 **HAfx Studio** is a tool for **making your own haptic effects and feeling them at once**: describe one in words, turn
 a sound into one, or shape it by hand, then export it into a real app. It runs on Android, where you feel what you
-make, and as a desktop editor for Linux, Windows and macOS, where haptics are played as a low hum.
+make, on iPhone and iPad, and as a desktop editor for Linux, Windows and macOS, where haptics are played as a low hum.
 
 - Android: checks and store notes in [DEVICE_CHECKS.md](DEVICE_CHECKS.md) and [docs/store/](docs/store/play-console.md).
+- iPhone and iPad: open `iosApp/HafxStudio.xcodeproj` in Xcode; how it works is in [docs/IOS.md](docs/IOS.md).
 - Desktop: every run of the *Desktop packages* workflow has a `.deb`, a `.tar.gz`, a `.msi` and a `.dmg`. The Windows
   and macOS packages are unsigned, so both systems warn before opening them.
 
@@ -48,6 +49,7 @@ The **`core` module** is the platform-agnostic keystone, unit-tested on a JVM ta
 | `PatternTransport`: audio + haptics on one clock w/ latency comp | ✅ | `core/.../playback/PatternTransport.kt` |
 | Compose Multiplatform editor UI (timeline, envelope, palette, inspector, live export) | ✅ | `ui/` |
 | JVM desktop audio backend (`javax.sound`) + CLI driver | ✅ | `desktopApp/` |
+| Core Haptics mapping, engine session and touch pad recorder | ✅ | `core/.../corehaptics/`, [docs/IOS.md](docs/IOS.md) |
 | Android Vibrator backend + capability probe | 📋 reference | [docs/ANDROID.md](docs/ANDROID.md) |
 | Controller backends (SDL rumble, DualSense HID) | 📋 planned | [docs/MODULES.md](docs/MODULES.md) |
 
@@ -107,6 +109,7 @@ The app icon (light + dark) and how it maps onto the Android launcher and the de
 
 ## Do not touch
 
+- The **iOS targets are gated behind `ENABLE_IOS=1`** in the same way; the Xcode project sets it.
 - The **Android build is gated behind `ENABLE_ANDROID=1`** (SDK not always in the image) — `android.yml` builds the APK; the default `./gradlew build` stays JVM-only.
 - The single backend-agnostic IR (`HapticAudioPattern`) is the spine — keep the render/export seam swappable per backend.
 

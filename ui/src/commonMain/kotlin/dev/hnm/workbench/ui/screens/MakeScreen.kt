@@ -5,10 +5,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -79,7 +82,7 @@ fun MakeScreen(
             BoxWithConstraints(Modifier.fillMaxWidth()) {
                 val cell = (maxWidth - TILE_GAP * (columns - 1)) / columns
                 Column(verticalArrangement = Arrangement.spacedBy(TILE_GAP)) {
-                    for (row in tileRows(kinds, columns)) Row(horizontalArrangement = Arrangement.spacedBy(TILE_GAP)) {
+                    for (row in tileRows(kinds, columns)) Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(TILE_GAP)) {
                         for (kind in row) SourceTile(kind, Modifier.width(cell * tileSpan(kind) + TILE_GAP * (tileSpan(kind) - 1))) { onOpenSource(kind) }
                     }
                 }
@@ -104,7 +107,7 @@ private fun tileRows(kinds: List<MakeSourceKind>, columns: Int): List<List<MakeS
 
 @Composable
 private fun SourceTile(kind: MakeSourceKind, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    GlassSurface(modifier = modifier.heightIn(min = 92.dp).clickable(role = Role.Button) { onClick() }) {
+    GlassSurface(modifier = modifier.fillMaxHeight().heightIn(min = 92.dp).clickable(role = Role.Button) { onClick() }) {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Text(kind.title, color = HyleRoles.OnSurface, fontSize = 15.sp, fontWeight = FontWeight.Medium)
             Text(kind.blurb, color = HyleRoles.Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))

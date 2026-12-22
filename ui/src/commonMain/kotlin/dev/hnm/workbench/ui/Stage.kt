@@ -44,7 +44,8 @@ fun Stage(
     selected: AppTab,
     onSelect: (AppTab) -> Unit,
     onOpenEditor: () -> Unit,
-    height: Dp,
+    /** Null shows the tabs alone, for a screen that is not about an effect. */
+    height: Dp?,
     onFeel: () -> Unit = state::playCurrent,
 ) {
     val playback by state.player.status.collectAsState()
@@ -68,6 +69,7 @@ fun Stage(
                 color = HyleRoles.Muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis,
             )
         }
+        if (height == null) return@Column
         val shown = playback.playing ?: state.pattern
         Box(
             Modifier.fillMaxWidth().height(height).clickable(

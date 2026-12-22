@@ -68,9 +68,8 @@ jobs:
           key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
       - name: What is here (temporary)
         run: |
-          xcodebuild -version; ls /Applications | grep Xcode; xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -E "12 mini|iPad (Air|Pro|mini)" 
           H="$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/CoreHaptics.framework/Headers"
-          grep -n -B2 -A6 "AttackTime\b\|HapticIntensityControl\b\|HapticSharpnessControl\b\|ParameterIDSustained" "$H/CHHapticParameters.h" "$H/CHHapticEvent.h" | head -120
+          ls "$H"; cat "$H/CHHapticEngine.h" "$H/CHHapticPatternPlayer.h" | grep -v '^$'; cat "$H"/CHHaptic*Param*.h | grep -v '^$'
       - name: Core and app tests on the simulator
         run: ./gradlew :core:iosSimulatorArm64Test :ui:iosSimulatorArm64Test --stacktrace
       - name: Build the app
@@ -94,3 +93,37 @@ jobs:
           path: pictures/
           retention-days: 14
           if-no-files-found: ignore
+
+  device:
+    name: Release build for a device (unsigned)
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Build
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+        run: |
+          set -o pipefail
+          xcodebuild build -project iosApp/HafxStudio.xcodeproj -scheme HafxStudio -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO | tail -40
+      - name: What a person downloads
+        run: |
+          app=build/ios/Build/Products/Release-iphoneos/HafxStudio.app
+          plutil -p "$app/Info.plist" | grep -E "Version|Identifier|Minimum"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          [ "$(lipo -archs "$app/HafxStudio")" = arm64 ]
+          # Debug symbols leave the app when it is archived for the store.
+          strip -x "$app/HafxStudio" || true
+          ls -la "$app"
+          mkdir -p Payload && cp -R "$app" Payload/ && zip -qry9 HafxStudio.ipa Payload
+          echo "Installed: $(du -sk "$app" | cut -f1) KB, compressed: $(du -k HafxStudio.ipa | cut -f1) KB"

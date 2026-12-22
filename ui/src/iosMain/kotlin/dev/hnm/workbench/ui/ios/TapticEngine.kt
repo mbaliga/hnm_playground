@@ -28,6 +28,10 @@ import platform.Foundation.NSURL
 import platform.Foundation.NSUUID
 import platform.Foundation.writeToURL
 
+// Core Haptics only names these two classes ahead of time, so its bindings have their own types for them.
+private fun AVAudioSession.forCoreHaptics() = this as objcnames.classes.AVAudioSession
+private fun NSURL.forCoreHaptics() = this as objcnames.classes.NSURL
+
 /**
  * The iPhone's Taptic Engine. Sound goes through the same engine as the haptics and starts on the same clock,
  * so the two cannot drift apart.
@@ -47,7 +51,7 @@ internal class TapticEngine(private val onEnded: (HapticEngine.Ended) -> Unit) :
 
     private fun create(): CHHapticEngine {
         prepareAudioSession()
-        val made = cocoa { CHHapticEngine(audioSession = AVAudioSession.sharedInstance(), error = it) }
+        val made = cocoa { CHHapticEngine(audioSession = AVAudioSession.sharedInstance().forCoreHaptics(), error = it) }
         made.autoShutdownEnabled = true // Powers down by itself between effects; onEnded(IDLE) says so.
         // Both arrive on a thread of the framework's own. An engine that was already replaced has no say.
         made.stoppedHandler = { reason -> onMain { if (engine === made) ended(reason) } }
@@ -87,7 +91,7 @@ internal class TapticEngine(private val onEnded: (HapticEngine.Ended) -> Unit) :
         val file = NSURL.fileURLWithPath(NSTemporaryDirectory() + "hafx-${NSUUID().UUIDString}.wav")
         check(WavExporter.encode(sound, sampleRate, 16).toNSData().writeToURL(file, atomically = false)) { "no room for the sound" }
         soundFile = file
-        val id = cocoa { engine.registerAudioResource(file, emptyMap<Any?, Any?>(), it) }
+        val id = cocoa { engine.registerAudioResource(file.forCoreHaptics(), emptyMap<Any?, Any?>(), it) }
         soundId = id
         return cocoa {
             CHHapticPattern(events = listOf(CHHapticEvent(audioResourceID = id, parameters = emptyList<Any>(), relativeTime = 0.0)),
