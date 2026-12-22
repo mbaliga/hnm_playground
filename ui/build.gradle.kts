@@ -40,7 +40,8 @@ kotlin {
 
     if (iosEnabled) {
         // Everything the Xcode project in iosApp/ links: this module, :core and Compose in one static framework.
-        for (target in listOf(iosArm64(), iosSimulatorArm64())) target.binaries.framework {
+        val simulator = if (System.getProperty("os.arch") == "x86_64") iosX64() else iosSimulatorArm64()
+        for (target in listOf(iosArm64(), simulator)) target.binaries.framework {
             baseName = "HafxUi"
             isStatic = true
             binaryOption("bundleId", "dev.hnm.workbench.ui")

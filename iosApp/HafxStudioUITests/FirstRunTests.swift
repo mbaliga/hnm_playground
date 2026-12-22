@@ -9,6 +9,13 @@ final class FirstRunTests: XCTestCase {
         continueAfterFailure = false
     }
 
+    override func record(_ issue: XCTIssue) {
+        // What was on screen says more than the line that failed.
+        print("ON SCREEN\n" + app.debugDescription.prefix(6000))
+        shoot("failed-" + name.filter { $0.isLetter || $0.isNumber })
+        super.record(issue)
+    }
+
     func test1_DescribeSaveAndComeBack() {
         app.launch()
         XCTAssertTrue(element("Or start from").waitForExistence(timeout: 60), "a first run opens on Make")

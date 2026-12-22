@@ -1,4 +1,4 @@
-@file:OptIn(ExperimentalForeignApi::class)
+@file:OptIn(ExperimentalForeignApi::class, ExperimentalCoroutinesApi::class)
 
 package dev.hnm.workbench.ui.ios
 
@@ -22,6 +22,7 @@ import dev.hnm.workbench.core.library.StarterEffects
 import dev.hnm.workbench.ui.model.EditorState
 import dev.hnm.workbench.ui.model.WorkspaceMode
 import kotlinx.cinterop.ExperimentalForeignApi
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest

@@ -25,5 +25,7 @@ walk() { # name, device type
   return "$result"
 }
 
-walk iphone iPhone-12-mini
-walk ipad "${HAFX_IPAD:-iPad-Air-11-inch-M2}"
+failed=0
+walk iphone iPhone-12-mini || failed=1
+walk ipad "${HAFX_IPAD:-iPad-Air-11-inch-M2}" || failed=1
+exit "$failed"

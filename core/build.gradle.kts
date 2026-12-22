@@ -47,7 +47,8 @@ kotlin {
 
     if (iosEnabled) {
         iosArm64()
-        iosSimulatorArm64()
+        // The simulator runs the Mac's own kind of processor.
+        if (System.getProperty("os.arch") == "x86_64") iosX64() else iosSimulatorArm64()
     }
 
     sourceSets {
