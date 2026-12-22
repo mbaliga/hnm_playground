@@ -99,9 +99,10 @@ fun WorkbenchApp(
     WorkbenchTheme {
         // Pitch-black page (recorder2 body background:#000)
         Box(Modifier.fillMaxSize().background(Color.Black)) {
-            BoxWithConstraints(Modifier.fillMaxSize().padding(16.dp)) {
-                val narrow = maxWidth < 720.dp
-                DeviceShell {
+            BoxWithConstraints(Modifier.fillMaxSize()) {
+                val narrow = maxWidth < 752.dp
+                // On the smallest phones the drawn device would take a quarter of the width: show its screen alone.
+                if (maxWidth < 400.dp) NarrowLayout(state, onBack) else DeviceShell(Modifier.padding(16.dp)) {
                     if (narrow) NarrowLayout(state, onBack)
                     else WideLayout(state, onBack)
                 }
@@ -249,9 +250,9 @@ private fun WideLayout(state: EditorState, onBack: (() -> Unit)?) {
  * deep drop-shadow.
  */
 @Composable
-private fun DeviceShell(content: @Composable () -> Unit) {
+private fun DeviceShell(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .shadow(40.dp, RoundedCornerShape(42.dp))
             .clip(RoundedCornerShape(42.dp))

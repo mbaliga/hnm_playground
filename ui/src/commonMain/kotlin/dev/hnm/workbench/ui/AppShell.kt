@@ -9,8 +9,12 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.widthIn
@@ -21,6 +25,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -29,6 +34,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.hnm.workbench.core.library.ChromeSemantic
@@ -90,10 +97,28 @@ fun AppShell(
         route = AppRoute.MakeSource(kind)
     }
 
+    LaunchedEffect(state.requestedSource) {
+        state.requestedSource?.let { route = AppRoute.MakeSource(it) }
+        state.requestedSource = null
+    }
+
     WorkbenchTheme {
     // Edge to edge is not optional on Android 15+: paint behind the system bars, keep controls clear of
     // them, of cutouts and of the keyboard. On desktop these insets are zero.
-    Column(modifier.fillMaxSize().background(HyleRoles.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    BoxWithConstraints(modifier.fillMaxSize().background(HyleRoles.Background).windowInsetsPadding(WindowInsets.safeDrawing)) {
+    // The keyboard takes from the height, so it must not decide whether there is a stage.
+    val large = state.showsPlayback && maxWidth >= 700.dp && (maxHeight >= 560.dp || WindowInsets.ime.getBottom(LocalDensity.current) > 0)
+    val current = route
+    if (large && current !is AppRoute.Editor) {
+        LargeLayout(
+            state = state, route = current, maxWidth = maxWidth, maxHeight = maxHeight,
+            onSelect = ::switchTab, onOpenEditor = ::openEditor, onOpenSource = ::openMakeSource,
+            onBackToMake = { route = AppRoute.Tab(AppTab.MAKE) },
+            onSelfTest = onSelfTest, onCaptureDeviceReport = onCaptureDeviceReport,
+        )
+        return@BoxWithConstraints
+    }
+    Column(Modifier.fillMaxSize()) {
     PlaybackBar(state)
     Box(Modifier.weight(1f)) {
     when (val r = route) {
@@ -181,6 +206,51 @@ fun AppShell(
 
 }
 }
+}
+}
+
+/** iPad: the effect across the top, played and watched there; what it is made from below, as wide as it needs. */
+@Composable
+private fun LargeLayout(
+    state: EditorState,
+    route: AppRoute,
+    maxWidth: Dp,
+    maxHeight: Dp,
+    onSelect: (AppTab) -> Unit,
+    onOpenEditor: (AppTab) -> Unit,
+    onOpenSource: (MakeSourceKind) -> Unit,
+    onBackToMake: () -> Unit,
+    onSelfTest: (() -> Unit)?,
+    onCaptureDeviceReport: (() -> String)?,
+) {
+    val tab = (route as? AppRoute.Tab)?.tab ?: AppTab.MAKE
+    val source = (route as? AppRoute.MakeSource)?.kind
+    if (source != null) WorkspaceBackHandler(onBack = onBackToMake)
+    Column(Modifier.fillMaxSize()) {
+        Stage(
+            state = state, selected = tab, onSelect = { if (source != null && it == AppTab.MAKE) onBackToMake() else onSelect(it) },
+            onOpenEditor = { onOpenEditor(tab) },
+            height = (maxHeight * 0.26f).coerceIn(110.dp, 300.dp),
+            onFeel = { if (source == MakeSourceKind.SOUND) state.feelSound() else state.playCurrent() },
+        )
+        Box(Modifier.weight(1f).fillMaxWidth().padding(horizontal = 16.dp), contentAlignment = Alignment.TopCenter) {
+            when {
+                source != null -> MakeSourceScreen(
+                    kind = source, state = state, onBack = onBackToMake, onOpenEditor = { onOpenEditor(AppTab.MAKE) },
+                    modifier = Modifier.widthIn(max = 860.dp), showResult = false,
+                )
+                tab == AppTab.FEEL -> FeelScreen(
+                    state = state, onOpenEditor = { onOpenEditor(AppTab.FEEL) }, modifier = Modifier.fillMaxSize(), onSelfTest = onSelfTest,
+                    onJumpToMakeWithPrompt = { state.lastPrompt = it; onSelect(AppTab.MAKE) },
+                    columns = (maxWidth / 330.dp).toInt().coerceIn(2, 4),
+                )
+                tab == AppTab.MAKE -> MakeScreen(
+                    state = state, onOpenEditor = { onOpenEditor(AppTab.MAKE) }, onOpenSource = onOpenSource, columns = 4, showResult = false,
+                )
+                else -> DeviceScreen(state = state, onCaptureDeviceReport = onCaptureDeviceReport, modifier = Modifier.widthIn(max = 860.dp))
+            }
+        }
+    }
 }
 
 private val DESKTOP_MAX_CONTENT_WIDTH = 640.dp

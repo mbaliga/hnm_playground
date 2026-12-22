@@ -28,4 +28,18 @@ fun interface PatternPlayer {
 }
 
 /** Dispatch state; never a claim that motor onset was physically measured. */
-data class PlaybackStatus(val active: Boolean = false, val message: String = "Ready")
+data class PlaybackStatus(
+    val active: Boolean = false,
+    val message: String = "Ready",
+    /** What is playing from this moment on, for hosts that say so; a screen can follow it. */
+    val playing: HapticAudioPattern? = null,
+    /** Counts plays, so that the same effect played twice reads as two events. */
+    val run: Long = 0,
+)
+
+/** A motor that follows a finger. Only hosts that can change a running vibration offer one. */
+interface LiveFeel {
+    fun begin(strength: Double, sharpness: Double)
+    fun move(strength: Double, sharpness: Double)
+    fun end()
+}

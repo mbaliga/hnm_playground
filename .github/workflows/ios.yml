@@ -1,0 +1,96 @@
+name: iPhone and iPad
+
+# Compiles and tests the iOS app, and walks through it on an iPhone 12 mini and an iPad simulator. Nothing is
+# signed or uploaded: running on a real device needs an Apple developer team (iosApp/Configuration/App.xcconfig).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'core/**'
+      - 'ui/**'
+      - 'iosApp/**'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - '*.gradle.kts'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ENABLE_IOS: '1'
+
+jobs:
+  typecheck:
+    name: Compile the iOS code (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Compile
+        run: ./gradlew :ui:compileKotlinIosArm64 :ui:compileTestKotlinIosSimulatorArm64 -Pkotlin.native.enableKlibsCrossCompilation=true --stacktrace
+
+  simulator:
+    name: Test and run on simulators
+    runs-on: macos-15
+    timeout-minutes: 70
+    steps:
+      - uses: actions/checkout@v4
+      - name: One version everywhere
+        run: |
+          grep -qx "MARKETING_VERSION = $(sed -n 's/^hafx.versionName=//p' gradle.properties)" iosApp/Configuration/App.xcconfig
+          grep -qx "CURRENT_PROJECT_VERSION = $(sed -n 's/^hafx.versionCode=//p' gradle.properties)" iosApp/Configuration/App.xcconfig
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: What is here (temporary)
+        run: |
+          xcodebuild -version; ls /Applications | grep Xcode; xcrun simctl list runtimes; xcrun simctl list devicetypes | grep -E "12 mini|iPad (Air|Pro|mini)" 
+          H="$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/CoreHaptics.framework/Headers"
+          grep -n -B2 -A6 "AttackTime\b\|HapticIntensityControl\b\|HapticSharpnessControl\b\|ParameterIDSustained" "$H/CHHapticParameters.h" "$H/CHHapticEvent.h" | head -120
+      - name: Core and app tests on the simulator
+        run: ./gradlew :core:iosSimulatorArm64Test :ui:iosSimulatorArm64Test --stacktrace
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project iosApp/HafxStudio.xcodeproj -scheme HafxStudio -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO | tail -60
+      - name: Walk through it
+        run: tools/ci/ios-walkthrough.sh build/ios pictures
+      - name: Show the pictures (temporary)
+        if: always()
+        run: |
+          for f in pictures/*/*.png; do
+            sips -s format jpeg -s formatOptions 45 -Z 620 "$f" --out p.jpg > /dev/null
+            echo "PICTURE $f"; echo "BEGINJPG"; base64 -i p.jpg | fold -w 400; echo "ENDJPG"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-pictures
+          path: pictures/
+          retention-days: 14
+          if-no-files-found: ignore

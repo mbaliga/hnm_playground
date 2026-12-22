@@ -87,6 +87,9 @@ class DefaultPatternRenderer(
         val osc = Oscillator(e.waveform)
         val shaper = EnvelopeShaper(e.envelope, e.duration)
         val biquad = e.filter?.let { Biquad.from(it, sampleRate) }
+        val pitch = pitchCurve?.let(::CurveSampler)
+        val cutoff = cutoffCurve?.let(::CurveSampler)
+        val gain = gainCurve?.let(::CurveSampler)
         val start = (e.time * sampleRate).roundToInt()
         val length = (shaper.totalDuration * sampleRate).roundToInt()
         for (i in 0 until length) {
@@ -95,14 +98,14 @@ class DefaultPatternRenderer(
             if (idx >= mix.size) break
             val absT = idx.toDouble() / sampleRate
             val local = i.toDouble() / sampleRate
-            val semis = pitchCurve?.let { CurveSampler(it).valueAt(absT) } ?: 0.0
+            val semis = pitch?.valueAt(absT) ?: 0.0
             val freq = e.frequencyHz * 2.0.pow(semis / 12.0)
             var s = osc.next(freq, sampleRate)
             if (biquad != null) {
-                cutoffCurve?.let { biquad.setCutoff(CurveSampler(it).valueAt(absT)) }
+                cutoff?.let { biquad.setCutoff(it.valueAt(absT)) }
                 s = biquad.process(s)
             }
-            val gainMul = gainCurve?.let { CurveSampler(it).valueAt(absT) } ?: 1.0
+            val gainMul = gain?.valueAt(absT) ?: 1.0
             mix[idx] += s * e.gain * gainMul * shaper.gainAt(local)
         }
     }
@@ -119,6 +122,7 @@ class DefaultPatternRenderer(
         val pitch = 2.0.pow(e.pitchShiftSemitones / 12.0)
         val playLenSamples = (sample.data.size / rateRatio / pitch).toInt()
         val shaper = EnvelopeShaper(e.envelope, playLenSamples.toDouble() / sampleRate)
+        val gain = gainCurve?.let(::CurveSampler)
         val start = (e.time * sampleRate).roundToInt()
         var pos = 0.0
         for (i in 0 until (shaper.totalDuration * sampleRate).roundToInt()) {
@@ -128,7 +132,7 @@ class DefaultPatternRenderer(
             val absT = idx.toDouble() / sampleRate
             val local = i.toDouble() / sampleRate
             val s = readInterpolated(sample.data, pos)
-            val gainMul = gainCurve?.let { CurveSampler(it).valueAt(absT) } ?: 1.0
+            val gainMul = gain?.valueAt(absT) ?: 1.0
             mix[idx] += s * e.gain * gainMul * shaper.gainAt(local)
             pos += rateRatio * pitch
         }
@@ -188,6 +192,8 @@ class DefaultPatternRenderer(
         sharpnessCurve: ParameterCurve?,
     ) {
         val shaper = EnvelopeShaper(e.envelope, e.duration)
+        val sharpness = sharpnessCurve?.let(::CurveSampler)
+        val intensity = intensityCurve?.let(::CurveSampler)
         val start = (e.time * sr).roundToInt()
         val len = (shaper.totalDuration * sr).roundToInt()
         for (i in 0 until len) {
@@ -195,8 +201,8 @@ class DefaultPatternRenderer(
             if (idx !in buf.indices) continue
             val absT = idx.toDouble() / sr
             val local = i.toDouble() / sr
-            val sharp = sharpnessCurve?.let { CurveSampler(it).valueAt(absT) } ?: e.sharpness
-            val intensityMul = intensityCurve?.let { CurveSampler(it).valueAt(absT) } ?: 1.0
+            val sharp = sharpness?.valueAt(absT) ?: e.sharpness
+            val intensityMul = intensity?.valueAt(absT) ?: 1.0
             val carrier = HapticMapping.sharpnessToCarrierHz(sharp)
             buf[idx] += e.intensity * intensityMul * shaper.gainAt(local) * sin(2 * PI * carrier * local)
         }

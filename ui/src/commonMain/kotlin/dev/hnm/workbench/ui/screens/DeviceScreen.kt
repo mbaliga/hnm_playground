@@ -68,17 +68,17 @@ fun DeviceScreen(
         }
         item {
             Text("Playback: ${state.playbackDeviceName}", color = HyleRoles.OnSurface, fontSize = 18.sp)
-            Text(if (state.playbackCapabilities != null) "Reported by this device; actuator type is an estimate. Reference profiles below do not change this endpoint." else "This computer has no vibration motor, so haptics are played as sound. The previews below use reference data.", color = HyleRoles.Muted, fontSize = 13.sp)
+            Text(if (state.playbackCapabilities != null) "Reported by this device; actuator type is an estimate. Reference profiles below do not change this endpoint." else state.noMotorNote, color = HyleRoles.Muted, fontSize = 13.sp)
         }
         item {
             val c = state.playbackCapabilities
             GlassSurface(modifier = Modifier.fillMaxWidth()) {
                 Text(
                     if (c == null) "No playback capability report is available. Compatibility previews below use reference data."
-                    else "actuator: ${c.actuatorType}\n" +
+                    else (state.playbackFacts ?: "actuator: ${c.actuatorType}\n" +
                         "amplitude control: ${yn(c.hasAmplitudeControl)}\n" +
                         "composition primitives: ${c.supportedPrimitives.size}\n" +
-                        "frequency control: ${yn(c.hasFrequencyControl)}\n" +
+                        "frequency control: ${yn(c.hasFrequencyControl)}") + "\n" +
                         "interface feels: ${state.interfaceFeelLevel}",
                     color = HyleRoles.OnSurface,
                     fontSize = 12.sp,
@@ -99,8 +99,8 @@ fun DeviceScreen(
                         SelectionContainer {
                             Text(r, color = HyleRoles.Muted, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
                         }
-                        state.shareExport?.let { share ->
-                            Button(onClick = { share(r) }, modifier = Modifier.padding(top = 8.dp)) { Text("Share report") }
+                        if (state.canShare) {
+                            Button(onClick = { state.share("hafx-device.json", "application/json", r) }, modifier = Modifier.padding(top = 8.dp)) { Text("Share report") }
                         }
                     }
                 }

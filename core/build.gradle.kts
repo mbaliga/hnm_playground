@@ -18,6 +18,10 @@ if (androidEnabled) {
     pluginManager.apply("com.android.library")
 }
 
+// iPhone and iPad are opt-in the same way (ENABLE_IOS=1; the Xcode project sets it): the Kotlin/Native
+// compiler and its libraries are a large download that no other build needs.
+val iosEnabled = System.getenv("ENABLE_IOS") == "1"
+
 kotlin {
     jvm {
         compilations.all {
@@ -39,6 +43,11 @@ kotlin {
                 }
             }
         }
+    }
+
+    if (iosEnabled) {
+        iosArm64()
+        iosSimulatorArm64()
     }
 
     sourceSets {

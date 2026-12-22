@@ -1,6 +1,7 @@
 package dev.hnm.workbench.ui.desktop
 
 import dev.hnm.workbench.core.companion.PatternSafety
+import dev.hnm.workbench.core.dsp.AudibleHaptics
 import dev.hnm.workbench.core.dsp.DefaultPatternRenderer
 import dev.hnm.workbench.core.ir.HapticAudioPattern
 import dev.hnm.workbench.core.playback.PatternPlayer
@@ -82,12 +83,8 @@ class DesktopPatternPlayer : PatternPlayer {
 
         /** The effect's sound (or the given recording) with its haptics made audible underneath. */
         fun mix(pattern: HapticAudioPattern, recording: FloatArray? = null, sampleRate: Int = RATE): FloatArray {
-            val renderer = DefaultPatternRenderer()
-            val sound = recording ?: renderer.renderAudio(pattern, sampleRate).readAll()
-            val hum = renderer.renderHapticWaveform(pattern, sampleRate).readAll()
-            return FloatArray(maxOf(sound.size, hum.size)) {
-                ((sound.getOrElse(it) { 0f }) * 0.8f + (hum.getOrElse(it) { 0f }) * 0.5f).coerceIn(-1f, 1f)
-            }
+            val sound = recording ?: DefaultPatternRenderer().renderAudio(pattern, sampleRate).readAll()
+            return AudibleHaptics.mix(pattern, sound, sampleRate)
         }
     }
 }
