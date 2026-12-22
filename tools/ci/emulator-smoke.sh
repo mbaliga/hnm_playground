@@ -28,6 +28,7 @@ adb install -r "$app"
 adb logcat -c
 adb shell am start -W -n $id/.WorkbenchActivity
 ui wait "Make something you can feel"
+ui bars
 shot 1-first-run
 ui tap "metal tap"
 ui wait "Hear & feel it"

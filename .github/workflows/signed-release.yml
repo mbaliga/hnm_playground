@@ -62,6 +62,26 @@ jobs:
         run: |
           ./gradlew --no-daemon --stacktrace :androidApp:bundleRelease :androidApp:assembleRelease
 
+      - name: Check what would go to Play
+        run: |
+          set -euo pipefail
+          bt="$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -n 1)"
+          apk="$(find androidApp/build/outputs/apk/release -name '*.apk' | head -1)"
+          "$bt/aapt2" dump badging "$apk" | grep -E "^(package|minSdk|targetSdk|sdkVersion|uses-permission|application-label:)" | tee badging.txt
+          grep -q "versionCode='$(sed -n 's/^hafx.versionCode=//p' gradle.properties)'" badging.txt
+          # The listing and the privacy policy both say this.
+          if grep -qE "uses-permission: name='android.permission.(INTERNET|ACCESS_NETWORK_STATE|RECORD_AUDIO)'" badging.txt; then
+            echo "::error::The app asks for a permission that its privacy policy says it doesn't have"; exit 1
+          fi
+          # Play asks for native code that loads on phones with 16 KB memory pages.
+          "$bt/zipalign" -P 16 -f 4 "$apk" "$RUNNER_TEMP/check.apk"
+          mkdir -p "$RUNNER_TEMP/apk" && unzip -q -o "$RUNNER_TEMP/check.apk" 'lib/*' -d "$RUNNER_TEMP/apk" 2>/dev/null || echo "No native code"
+          find "$RUNNER_TEMP/apk" -path '*64*' -name '*.so' | while read -r so; do
+            align="$(readelf -lW "$so" | awk '$1=="LOAD"{print $NF}' | sort -u | tr '\n' ' ')"
+            echo "$(basename "$so") $align"
+            for a in $align; do [ $((a)) -ge 16384 ] || { echo "::error::$so is built for 4 KB pages"; exit 1; }; done
+          done
+
       - name: Sign with the Play upload key
         id: sign
         shell: bash

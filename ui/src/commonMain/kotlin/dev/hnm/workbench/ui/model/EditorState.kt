@@ -673,6 +673,7 @@ class EditorState(
     fun load(newPattern: HapticAudioPattern) {
         dev.hnm.workbench.core.companion.PatternSafety.validate(newPattern)
         loads++
+        assistantMessage = null // it described what was here before
         setPattern(newPattern)
         variationSeed = 1
         select(if (hapticEventsOf(newPattern).isNotEmpty()) 0 else null)

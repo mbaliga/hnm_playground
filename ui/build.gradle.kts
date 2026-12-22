@@ -89,8 +89,8 @@ compose.desktop {
         val versionName = providers.gradleProperty("hafx.versionName").get()
         jvmArgs += "-Dhafx.version=$versionName"
         nativeDistributions {
-            // AppImage is jpackage's name for a plain application folder; CI packs it as the .tar.gz.
-            targetFormats(TargetFormat.Deb, TargetFormat.AppImage, TargetFormat.Msi, TargetFormat.Dmg)
+            // The .tar.gz is packed from `createDistributable`, which needs no format of its own here.
+            targetFormats(TargetFormat.Deb, TargetFormat.Msi, TargetFormat.Dmg)
             packageName = "HAfx Studio"
             packageVersion = versionName
             description = "Design haptic effects and the sounds that go with them"

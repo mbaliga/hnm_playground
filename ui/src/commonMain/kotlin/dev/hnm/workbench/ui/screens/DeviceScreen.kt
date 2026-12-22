@@ -111,7 +111,7 @@ fun DeviceScreen(
             Text("Files & backup", color=HyleRoles.OnSurface, fontSize=16.sp)
             OutlinedButton(onClick={state.importFile?.invoke()}, enabled=state.importFile != null, modifier=Modifier.fillMaxWidth()) { Text("Import effect or library") }
             OutlinedButton(onClick={state.backupLibrary()}, enabled=state.exportFile != null, modifier=Modifier.fillMaxWidth()) { Text("Back up library to file") }
-            Text("HAfx files keep sound, vibration and references. Import adds copies without replacing your draft. Back up before uninstalling.", color=HyleRoles.Muted)
+            Text("HAfx files keep sound, vibration and references. Import adds copies without replacing your draft. Back up before uninstalling.", color=HyleRoles.Muted, fontSize=12.sp)
             if(state.recoveryBackupAvailable) Button(onClick={state.exportRecoveryBackup?.invoke()}, modifier=Modifier.fillMaxWidth()) { Text("Export original recovery file") }
             if(state.recoveryAvailable) Button(onClick={confirmRecovery=true}, modifier=Modifier.fillMaxWidth()) { Text("Recover unreadable library") }
         }
