@@ -43,6 +43,14 @@ kotlin {
                 implementation(compose.foundation)
                 implementation(compose.material3)
                 implementation(compose.ui)
+                // :core declares this as `implementation`, so it isn't visible transitively; EditorState
+                // needs `delay()` for the chrome priority latch's playback-duration timeout.
+                implementation(libs.kotlinx.coroutines.core)
+            }
+        }
+        if (androidEnabled) {
+            val androidMain by getting {
+                dependencies { implementation(libs.androidx.activity.compose) }
             }
         }
         val jvmMain by getting {
@@ -62,7 +70,7 @@ kotlin {
 if (androidEnabled) {
     extensions.configure<com.android.build.gradle.LibraryExtension>("android") {
         namespace = "dev.hnm.workbench.ui"
-        compileSdk = 35
+        compileSdk = 36
         defaultConfig {
             minSdk = 31
         }
@@ -79,7 +87,7 @@ compose.desktop {
     application {
         mainClass = "dev.hnm.workbench.ui.MainKt"
         nativeDistributions {
-            targetFormats(TargetFormat.Deb, TargetFormat.AppImage)
+            targetFormats(TargetFormat.Dmg, TargetFormat.Deb, TargetFormat.Msi)
             packageName = "HapticsAudioWorkbench"
             packageVersion = "1.0.0"
             linux {
