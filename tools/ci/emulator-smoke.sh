@@ -9,19 +9,20 @@ here="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$pictures"
 ui() { python3 "$here/ui.py" "$@"; }
 shot() { adb exec-out screencap -p > "$pictures/$1.png"; }
-crashes() { adb logcat -d -b crash | grep -A 20 "FATAL EXCEPTION" || true; }
-finish() { code=$?; [ $code = 0 ] || { shot failure; adb logcat -d -t 400 > "$pictures/logcat.txt"; crashes; }; }
+crashes() { adb logcat -d -b crash | grep -A 20 "FATAL EXCEPTION\|Fatal signal" || true; }
+finish() {
+  code=$?
+  [ $code = 0 ] && return
+  shot failure
+  adb logcat -d > "$pictures/logcat.txt"
+  echo "== What the phone logged"
+  grep -E " [EF] |hnm\.workbench|AndroidRuntime" "$pictures/logcat.txt" | tail -80
+}
 trap finish EXIT
 
 # No animations: faster, and it exercises the reduced-motion path.
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global $scale 0; done
 adb shell settings put secure immersive_mode_confirmations confirmed
-
-echo "== Device tests: audio output, storage, sound files"
-adb install -r -t "$tests"
-result="$(adb shell am instrument -w dev.hnm.workbench.runtime.test/android.test.InstrumentationTestRunner)"
-echo "$result"
-grep -q "^OK (" <<< "$result"
 
 echo "== First run"
 adb install -r "$app"
@@ -75,3 +76,12 @@ adb shell settings put system user_rotation 0
 found="$(crashes)"
 [ -z "$found" ] || { echo "$found"; exit 1; }
 echo "First run passed"
+
+echo "== Device tests: audio output, storage, sound files"
+adb install -r -t "$tests"
+for class in WorkspaceStorageTest AudioOutputTest SoundFileTest; do
+  adb logcat -c
+  result="$(adb shell am instrument -w -e class dev.hnm.workbench.android.$class dev.hnm.workbench.runtime.test/android.test.InstrumentationTestRunner)"
+  echo "$class: $result"
+  grep -q "^OK (" <<< "$result"
+done

@@ -92,6 +92,7 @@ class OnDevicePatternGenerator : PatternGenerator {
             val edit = tryEdit(p, current)
             if (edit != null) return edit
         }
+        SceneSynth.generate(p, displayName(prompt))?.let { return it } // "make it rain" changes nothing, so it is new
 
         // 3) Material strike — a concrete physical source wins over generic "tap/click" built-ins
         //    (so "metal tap" is a metal strike, not a bare tap).

@@ -82,5 +82,7 @@ class SceneSynthTest {
         assertEquals(buzz.events.filterIsInstance<Continuous>().single().duration, buzz.curves.single().points.last().time, 0.001)
 
         assertTrue(gen.generate("slower rain", waves).pattern.taps().size > 15, "naming a thing asks for that thing")
+        assertTrue(gen.generate("make it rain", waves).pattern.taps().size > 15)
+        assertEquals(rain.taps().size, gen.generate("make the rain softer", rain).pattern.taps().size)
     }
 }
