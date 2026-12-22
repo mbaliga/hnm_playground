@@ -8,6 +8,7 @@ import dev.hnm.workbench.core.ir.ParameterCurve
 import dev.hnm.workbench.core.ir.Primitive
 import dev.hnm.workbench.core.ir.PrimitiveType
 import dev.hnm.workbench.core.ir.Transient
+import kotlin.math.roundToLong
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.add
 import kotlinx.serialization.json.addJsonObject
@@ -42,8 +43,9 @@ object AhapExporter {
                         is Primitive -> decomposePrimitive(event).forEach { add(it) }
                     }
                 }
+                val sharpness = AhapSharpness.base(track.events)
                 for (curve in track.curves) {
-                    parameterCurve(curve)?.let { add(it) }
+                    parameterCurves(curve, sharpness).forEach { add(it) }
                 }
             }
         }
@@ -111,22 +113,30 @@ object AhapExporter {
         else -> 0.5
     }
 
-    private fun parameterCurve(curve: ParameterCurve): kotlinx.serialization.json.JsonObject? {
+    /** Core Haptics accepts at most 16 control points per curve, so longer ones become several in a row. */
+    private fun parameterCurves(curve: ParameterCurve, sharpness: Double): List<kotlinx.serialization.json.JsonObject> {
         val controlId = when (curve.parameter) {
             CurveParam.HAPTIC_INTENSITY -> "HapticIntensityControl"
             CurveParam.HAPTIC_SHARPNESS -> "HapticSharpnessControl"
-            else -> return null // audio curves have no AHAP representation
+            else -> return emptyList() // audio curves have no AHAP representation
         }
-        if (curve.points.isEmpty()) return null
-        return buildJsonObject {
-            putJsonObject("ParameterCurve") {
-                put("ParameterID", controlId)
-                put("Time", curve.points.first().time)
-                putJsonArray("ParameterCurveControlPoints") {
-                    for (pt in curve.points) {
-                        addJsonObject {
-                            put("Time", pt.time)
-                            put("ParameterValue", pt.value)
+        // Neighbouring segments share their boundary point, so the line stays continuous.
+        val segments = if (curve.points.size <= MAX_CURVE_POINTS) listOf(curve.points).filter { it.isNotEmpty() }
+            else curve.points.windowed(MAX_CURVE_POINTS, MAX_CURVE_POINTS - 1, partialWindows = true).filter { it.size > 1 }
+        return segments.map { points ->
+            buildJsonObject {
+                putJsonObject("ParameterCurve") {
+                    put("ParameterID", controlId)
+                    val start = points.first().time
+                    put("Time", start)
+                    putJsonArray("ParameterCurveControlPoints") {
+                        for (pt in points) {
+                            addJsonObject {
+                                // Relative to the curve's own Time, as the format defines it.
+                                put("Time", ((pt.time - start) * 1_000_000).roundToLong() / 1_000_000.0)
+                                val value = if (curve.parameter == CurveParam.HAPTIC_SHARPNESS) pt.value - sharpness else pt.value
+                                put("ParameterValue", (value * 1_000_000).roundToLong() / 1_000_000.0)
+                            }
                         }
                     }
                 }
@@ -134,10 +144,21 @@ object AhapExporter {
         }
     }
 
+    private const val MAX_CURVE_POINTS = 16
+
     private fun kotlinx.serialization.json.JsonArrayBuilder.addParam(id: String, value: Double) {
         addJsonObject {
             put("ParameterID", id)
             put("ParameterValue", value)
         }
     }
+}
+
+/**
+ * AHAP's sharpness control is an offset added to each event's own sharpness, while the IR's curve is the
+ * sharpness itself. Both directions translate around the track's average continuous sharpness.
+ */
+internal object AhapSharpness {
+    fun base(events: List<dev.hnm.workbench.core.ir.HapticEvent>): Double =
+        events.filterIsInstance<Continuous>().map { it.sharpness }.ifEmpty { listOf(0.0) }.average()
 }

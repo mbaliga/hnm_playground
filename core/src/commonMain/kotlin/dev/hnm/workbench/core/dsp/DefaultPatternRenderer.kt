@@ -273,8 +273,13 @@ class DefaultPatternRenderer(
         if (e.intensity <= 0.0) return emptyList()
         val shaper = EnvelopeShaper(e.envelope, e.duration)
         if (!caps.hasAmplitudeControl) {
-            // Degrade: a single on/off buzz for the held duration (ignore envelope shape).
-            return listOf(PlayOneShot(e.time, (e.duration * 1000).toLong().coerceAtLeast(1), 255))
+            // Degrade: a single on/off buzz for the held duration (ignore envelope shape)…
+            if (intensityCurve == null) {
+                return listOf(PlayOneShot(e.time, (e.duration * 1000).toLong().coerceAtLeast(1), 255))
+            }
+            // …unless a curve shapes it. Then the motor is on only through the louder stretches, or a
+            // whole recording would come out as one flat buzz.
+            return onOffStretches(e, CurveSampler(intensityCurve))
         }
         // Richest path: wideband/PWLE hardware gets a smooth amplitude+frequency envelope so sharpness
         // becomes a real frequency contour, not just a fixed carrier. Falls back to amplitude waveform.
@@ -292,6 +297,25 @@ class DefaultPatternRenderer(
             HapticMapping.intensityToAmplitude255(e.intensity * curveMul * shaper.gainAt(local))
         }
         return listOf(PlayWaveform(e.time, timings, amps, repeat = -1))
+    }
+
+    private fun onOffStretches(e: Continuous, curve: CurveSampler): List<HapticCommand> {
+        val stepMs = 16
+        val steps = max(1, (e.duration * 1000 / stepMs).roundToInt())
+        val level = DoubleArray(steps) { curve.valueAt(e.time + it * stepMs / 1000.0) }
+        val cut = level.max() * 0.45
+        if (cut <= 0.0) return emptyList()
+        val out = mutableListOf<HapticCommand>()
+        var from = -1
+        for (i in 0..steps) {
+            val on = i < steps && level[i] >= cut
+            if (on && from < 0) from = i
+            if (!on && from >= 0) {
+                out += PlayOneShot(e.time + from * stepMs / 1000.0, (i - from) * stepMs.toLong(), 255)
+                from = -1
+            }
+        }
+        return out
     }
 
     /** Sample a Continuous event into an amplitude+frequency envelope for PWLE-capable hardware. */

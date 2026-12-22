@@ -15,6 +15,9 @@ import kotlinx.coroutines.flow.StateFlow
 fun interface PatternPlayer {
     fun play(pattern: HapticAudioPattern)
     fun stop() {}
+
+    /** Play [pattern] with a recording under it in place of its own sound. Hosts without audio ignore it. */
+    fun playWith(pattern: HapticAudioPattern, recording: FloatArray, sampleRate: Int) = play(pattern)
     val status: StateFlow<PlaybackStatus> get() = idleStatus
 
     companion object {
