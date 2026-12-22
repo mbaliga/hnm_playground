@@ -5,15 +5,16 @@
 
 # HAfx Studio
 
-**HAfx Studio + Watch MVP candidate (0.25.0-mvp02):** [Install, create, back up and validate](docs/MVP.md). Includes watch authoring, paired sound/haptics, native file exchange and companion revisions. Physical device and paired delivery acceptance remain release gates.
-
 > **Constellation** · `state: active` · public · [registry: `Personal-Tracker/CONSTELLATION.md`](https://github.com/mbaliga/Personal-Tracker/blob/main/CONSTELLATION.md)
 > Cross-platform haptics + audio authoring workbench (Kotlin Multiplatform), one backend-agnostic IR.
 
-**HAfx Studio**, the Haptics + Audio Workbench, is a cross-platform tool for **designing, feeling, and
-exporting haptic + sound effects**. Android-first, with JVM desktop next. Two equally-weighted
-intents: a *playground* to explore and feel effects, and a *dev tool* that exports effects into real
-apps.
+**HAfx Studio** is a tool for **making your own haptic effects and feeling them at once**: describe one in words, turn
+a sound into one, or shape it by hand, then export it into a real app. It runs on Android, where you feel what you
+make, and as a desktop editor for Linux, Windows and macOS, where haptics are played as a low hum.
+
+- Android: checks and store notes in [DEVICE_CHECKS.md](DEVICE_CHECKS.md) and [docs/store/](docs/store/play-console.md).
+- Desktop: every run of the *Desktop packages* workflow has a `.deb`, a `.tar.gz`, a `.msi` and a `.dmg`. The Windows
+  and macOS packages are unsigned, so both systems warn before opening them.
 
 Built with **Kotlin Multiplatform**; `kotlinx.serialization` is the native save format.
 
@@ -30,8 +31,7 @@ sharpness** plus animatable breakpoint curves. See [`core/.../ir/Ir.kt`](core/sr
 
 ## What's implemented now
 
-This repo currently delivers the **`core` module** — the platform-agnostic keystone — fully built and
-unit-tested on a JVM target, plus a runnable desktop driver:
+The **`core` module** is the platform-agnostic keystone, unit-tested on a JVM target:
 
 | Area | Status | Where |
 |---|---|---|
@@ -42,7 +42,8 @@ unit-tested on a JVM target, plus a runnable desktop driver:
 | Coupling: envelope follower (audio→haptic), sonify (haptic→audio) | ✅ | `core/.../dsp/` |
 | Shared `TransportClock` + latency compensation | ✅ | `core/.../playback/TransportClock.kt` |
 | Capability model + graceful degradation (LRA / ERM / wideband) | ✅ | `core/.../playback/Backends.kt` |
-| Exporters: Native JSON, Kotlin `VibrationEffect`, AHAP, WAV | ✅ | `core/.../export/` |
+| Exporters: Native JSON, Kotlin `VibrationEffect`, AHAP, waveform JSON, WAV | ✅ | `core/.../export/` |
+| Words to effects; sound files to effects | ✅ | `core/.../design/PatternGenerator.kt`, `SceneSynth.kt`, `SoundToHaptics.kt` |
 | Variations (mutate / family / A-B), capture-a-rhythm, pattern library | ✅ | `core/.../design/`, `core/.../library/` |
 | `PatternTransport`: audio + haptics on one clock w/ latency comp | ✅ | `core/.../playback/PatternTransport.kt` |
 | Compose Multiplatform editor UI (timeline, envelope, palette, inspector, live export) | ✅ | `ui/` |
@@ -76,6 +77,10 @@ off-screen to `ui/build/preview/workbench.png`) and runs as a desktop window via
 
 # Launch the Compose editor window (needs a display)
 ./gradlew :ui:run
+
+# Package it for this computer's system (.deb, .msi or .dmg), or as a folder that runs in place
+./gradlew :ui:packageDistributionForCurrentOS
+./gradlew :ui:createDistributable
 ```
 
 The driver reproduces the brief's worked examples exactly — e.g. the Kotlin export:
@@ -102,7 +107,7 @@ The app icon (light + dark) and how it maps onto the Android launcher and the de
 
 ## Do not touch
 
-- The **Android build is gated behind `ENABLE_ANDROID=1`** (SDK not always in the image) — don't assume the APK builds in CI; the default `./gradlew build` stays JVM-only.
+- The **Android build is gated behind `ENABLE_ANDROID=1`** (SDK not always in the image) — `android.yml` builds the APK; the default `./gradlew build` stays JVM-only.
 - The single backend-agnostic IR (`HapticAudioPattern`) is the spine — keep the render/export seam swappable per backend.
 
 ## Licence

@@ -1,19 +1,32 @@
 name: Android APK
 
-# Builds the on-device player as a debug APK on a runner that has the Android SDK (this repo's dev
-# container does not), and publishes it as a downloadable Release asset under a rolling tag so it can
-# be installed straight onto a phone.
+# Builds the Android app on a runner that has the Android SDK (this repo's dev container does not), checks
+# it with lint, and walks through its first run on an emulator. On main it also publishes the debug APK as
+# a downloadable Release asset under a rolling tag, so it can be installed straight onto a phone.
 
 on:
   push:
     branches: [claude/haptics-audio-workbench-lgmpsf, main]
     paths:
       - 'androidApp/**'
+      - 'androidRuntime/**'
       - 'core/**'
       - 'ui/**'
       - 'gradle/**'
+      - 'gradle.properties'
       - '*.gradle.kts'
       - 'settings.gradle.kts'
+      - '.github/workflows/android.yml'
+  pull_request:
+    paths:
+      - 'androidApp/**'
+      - 'androidRuntime/**'
+      - 'core/**'
+      - 'ui/**'
+      - 'tools/ci/**'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - '*.gradle.kts'
       - '.github/workflows/android.yml'
   workflow_dispatch:
 
@@ -48,8 +61,24 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Assemble debug APK
-        run: ./gradlew :androidApp:assembleDebug --stacktrace
+      - name: Lint and assemble
+        run: ./gradlew :androidApp:lintDebug :androidRuntime:lintDebug :androidApp:assembleDebug :androidRuntime:assembleDebugAndroidTest --stacktrace
+
+      - name: Upload lint reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint
+          path: '*/build/reports/lint-results-debug.html'
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload device tests
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-device-tests
+          path: androidRuntime/build/outputs/apk/androidTest/debug/*.apk
+          retention-days: 7
 
       - name: Stage APK
         id: stage
@@ -60,9 +89,9 @@ jobs:
           # Version the filename (versionName + short SHA) so every build is a distinct download URL —
           # a fixed name gets served from the browser/download-manager cache and you keep getting the
           # old APK.
-          ver=$(grep -oP 'versionName = "\K[^"]+' androidApp/build.gradle.kts | head -1)
+          ver=$(sed -n 's/^hafx.versionName=//p' gradle.properties)
           short=$(echo "${GITHUB_SHA}" | cut -c1-7)
-          name="haptics-player-v${ver}-${short}.apk"
+          name="hafx-studio-v${ver}-${short}-debug.apk"
           mkdir -p dist
           cp "$apk" "dist/${name}"
           echo "apk=dist/${name}" >> "$GITHUB_OUTPUT"
@@ -72,7 +101,7 @@ jobs:
       - name: Upload APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
-          name: haptics-player-debug-apk
+          name: hafx-studio-debug-apk
           path: ${{ steps.stage.outputs.apk }}
 
       - name: Publish APK to a rolling release
@@ -80,7 +109,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: android-player-debug
-          name: Haptics Player (debug APK)
+          name: HAfx Studio (debug APK)
           body: |
             **Latest build: v${{ steps.stage.outputs.ver }}** (`${{ github.sha }}`)
 
@@ -88,7 +117,52 @@ jobs:
             https://github.com/mbaliga/hnm_playground/releases/download/android-player-debug/${{ steps.stage.outputs.name }}
 
             Install on a phone (Android 12+): download the APK below, open it, allow installation from
-            this source. Debug build — unsigned for the Play Store, fine for sideloading. Confirm the
-            in-app top line shows the matching `build vX` after installing.
+            this source. Debug build: fine for sideloading, not for the Play Store.
           prerelease: true
           files: ${{ steps.stage.outputs.apk }}
+
+  first-run:
+    name: First run on an emulator
+    needs: build-apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hafx-studio-debug-apk
+          path: apk/app
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-device-tests
+          path: apk/tests
+      - name: Allow hardware virtualisation
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+      - name: Start an Android 16 phone
+        run: |
+          image="system-images;android-36;google_apis;x86_64"
+          yes | sdkmanager --install emulator "$image" > /dev/null
+          echo no | avdmanager create avd -n phone -k "$image" -d pixel_6
+          echo "hw.keyboard=yes" >> ~/.android/avd/phone.avd/config.ini
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 3072 > emulator.log 2>&1 &
+          timeout 600 adb wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done' || { tail -50 emulator.log; exit 1; }
+          sleep 15
+      - name: Walk through the first run
+        run: tools/ci/emulator-smoke.sh apk/app/*.apk apk/tests/*.apk pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: first-run-pictures
+          path: |
+            pictures/
+            emulator.log
+          retention-days: 14

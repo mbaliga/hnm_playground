@@ -1,17 +1,5 @@
 # Modules, the critical seam, and roadmap
 
-## Intended layout
-
-```
-/core            (commonMain) — IR, sequencer/clock, coupling transforms, PatternRenderer,
-                                backend interfaces, exporters.  ZERO platform dependencies.
-/backend-android (androidMain) — AndroidHapticBackend, AndroidAudioBackend, CapabilityProbe
-/backend-desktop (jvmMain)     — JvmAudioBackend, controllers (SDL rumble, DualSense HID)
-/ui              (commonMain, Compose MP) — timeline, envelope editor, palette, screens
-/androidApp                    — Android entrypoint
-/desktopApp                    — JVM entrypoint
-```
-
 ## What exists in this repo
 
 - **`:core`** — the keystone, implemented and unit-tested on a `jvm()` target. Source sets are
@@ -23,9 +11,10 @@
 - **`:desktopApp`** — a JVM entrypoint that wires `core` to a `javax.sound` audio backend and drives
   the full export/render path from the command line (`JvmAudioBackend`, `Main.kt`).
 
-The other modules are documented below and in [ANDROID.md](ANDROID.md). They are intentionally not
-wired into `settings.gradle.kts` yet because they require the Android SDK or native HID toolchains
-that are not provisioned in this build image. Adding them does not change `core`.
+- **`:androidApp`** and **`:androidRuntime`** — the Android app and its motor, sound and storage code; see
+  [ANDROID.md](ANDROID.md). Wired in only when the Android SDK is available.
+
+Controller backends (`:backend-desktop`) are described below and not built yet.
 
 ## The critical seam (why this split matters)
 
@@ -46,21 +35,13 @@ Both share one `TransportClock` so audio and haptics line up, with per-backend l
 | Milestone | Scope | Status |
 |---|---|---|
 | **M0** Skeleton | KMP + serialization wired, interfaces, Linux JVM CI | ✅ done |
-| **M1** Android haptic loop | IR → `scheduleHaptics` → Vibrator; capability probe | ✅ core done · 📋 Android glue in [ANDROID.md](ANDROID.md) |
-| **M2** Audio engine | oscillators + envelopes + filter → `renderAudio`; WAV export | ✅ done (audio out is desktop; Android audio is glue) |
+| **M1** Android haptic loop | IR → `scheduleHaptics` → Vibrator; capability probe | ✅ done, see [ANDROID.md](ANDROID.md) |
+| **M2** Audio engine | oscillators + envelopes + filter → `renderAudio`; WAV export | ✅ done |
 | **M3** Coupling | envelope follower + sonify on shared clock, latency comp | ✅ done in `core` |
 | **M4** Editor UI | Compose MP timeline / envelope editor / palette / inspector / library / A-B | ✅ done (`:ui`, headless-rendered in CI) |
 | **M5** Exporters | Kotlin `VibrationEffect` + AHAP (+ JSON + WAV) | ✅ done |
 | **M6** Desktop backend | JVM audio ✅ · Xbox rumble (SDL) → DualSense HID | ✅ audio · 📋 controllers |
 | **M7** Polish | mutate/randomize ✅ · capture-a-rhythm ✅ · ERM degrade testing ✅ · device-variance | ✅ core done · 📋 device-variance needs hardware |
-
-## Adding the Android target
-
-1. Add the Android Gradle plugin + `androidTarget()` to `core/build.gradle.kts` and create
-   `:androidApp` / `:backend-android` modules (`minSdk 26`).
-2. Implement `HapticBackend`/`AudioBackend` per [ANDROID.md](ANDROID.md) — they consume the
-   `HapticCommand` list and `FloatStream` that `core` already produces.
-3. In CI, add `android-actions/setup-android` and `./gradlew :androidApp:assembleDebug`.
 
 ## Adding desktop controllers (M6)
 

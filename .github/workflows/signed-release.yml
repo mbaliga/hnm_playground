@@ -1,6 +1,6 @@
 name: Signed release (Play upload)
 
-# Builds the release AAB and APK for HAfx (Haptics + Audio Workbench player) and signs them with the Play upload key
+# Builds the release AAB and APK for HAfx Studio and signs them with the Play upload key
 # kept in this repo's Actions secrets. Nothing about the key is committed to the repo.
 #
 # Secrets it reads (Settings > Secrets and variables > Actions):
@@ -21,6 +21,13 @@ on:
     tags: ['v*']
   pull_request:
     paths:
+      - 'androidApp/**'
+      - 'androidRuntime/**'
+      - 'core/**'
+      - 'ui/**'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - '*.gradle.kts'
       - '.github/workflows/signed-release.yml'
 
 permissions:
@@ -97,7 +104,7 @@ jobs:
             [ -n "$f" ] || continue
             b="$(basename "${f%.apk}")"; b="${b%-unsigned}"
             out="dist/hafx-${b}-signed.apk"
-            "$bt/zipalign" -p -f 4 "$f" "$RUNNER_TEMP/aligned.apk"
+            "$bt/zipalign" -P 16 -f 4 "$f" "$RUNNER_TEMP/aligned.apk"
             "$bt/apksigner" sign --ks "$ks" --ks-pass env:KS_PASS --ks-key-alias "$KEY_ALIAS" --key-pass env:KEY_PASS --out "$out" "$RUNNER_TEMP/aligned.apk"
             certs="$("$bt/apksigner" verify --print-certs "$out")"
             if grep -q 'CN=Android Debug' <<< "$certs"; then echo "::error::$out is signed with a debug key"; exit 1; fi

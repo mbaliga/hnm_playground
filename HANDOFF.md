@@ -1,5 +1,8 @@
 # Haptics + Audio Workbench — Engineering Handoff
 
+> **Written at v0.24, before the 1.0.0 release candidate.** It is still the fullest map of the code, but where it
+> disagrees with [STATE.md](STATE.md), [docs/ANDROID.md](docs/ANDROID.md) or [README.md](README.md), they are right.
+
 > A detailed transfer document for the next engineer or agent. It covers what the
 > project is, how it's built, every subsystem and where it lives, the current state,
 > the honest limitations, and the concrete next steps. Read this top-to-bottom once;
