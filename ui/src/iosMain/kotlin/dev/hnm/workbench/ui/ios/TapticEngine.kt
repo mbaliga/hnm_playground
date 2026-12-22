@@ -30,7 +30,7 @@ import platform.Foundation.writeToURL
 
 // Core Haptics only names these two classes ahead of time, so its bindings have their own types for them.
 private fun AVAudioSession.forCoreHaptics() = this as objcnames.classes.AVAudioSession
-private fun NSURL.forCoreHaptics() = this as objcnames.classes.NSURL
+internal fun NSURL.forCoreHaptics() = this as objcnames.classes.NSURL
 
 /**
  * The iPhone's Taptic Engine. Sound goes through the same engine as the haptics and starts on the same clock,

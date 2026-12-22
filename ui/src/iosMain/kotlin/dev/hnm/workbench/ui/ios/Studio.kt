@@ -90,7 +90,8 @@ object Studio {
         val center = NSNotificationCenter.defaultCenter
         center.addObserverForName(UIApplicationDidEnterBackgroundNotification, null, null) { _ -> leave() }
         center.addObserverForName(UIApplicationWillEnterForegroundNotification, null, null) { _ -> player.prepare() }
-        player.prepare()
+        // Powered up before the first touch, but not before the first picture.
+        scope.launch { delay(400); player.prepare() }
     }
 
     private fun engineEnded(ended: HapticEngine.Ended) = player.onEnded(ended)

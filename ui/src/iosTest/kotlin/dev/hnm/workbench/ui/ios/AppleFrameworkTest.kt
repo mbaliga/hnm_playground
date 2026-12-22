@@ -79,10 +79,10 @@ class AppleFrameworkTest {
         for ((i, effect) in effects.withIndex()) {
             if (CoreHapticsMapper.plan(effect).isEmpty) continue
             val url = file("$i.ahap", AhapExporter.export(effect).encodeToByteArray())
-            assertNotNull(cocoa { CHHapticPattern(contentsOfURL = url, error = it) }, effect.name)
+            assertNotNull(cocoa { CHHapticPattern(contentsOfURL = url.forCoreHaptics(), error = it) }, effect.name)
         }
         val broken = file("broken.ahap", "{ \"Pattern\": 3 }".encodeToByteArray())
-        assertFails { cocoa { CHHapticPattern(contentsOfURL = broken, error = it) } }
+        assertFails { cocoa { CHHapticPattern(contentsOfURL = broken.forCoreHaptics(), error = it) } }
     }
 
     @Test

@@ -7,6 +7,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -293,7 +295,7 @@ private fun EmptyYoursState(onJumpToMakeWithPrompt: ((String) -> Unit)?) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PatternCard(
     pattern: HapticAudioPattern,
@@ -335,7 +337,8 @@ private fun PatternCard(
                     Text("›", color = HyleRoles.PrimaryAction, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Flows, because the three don't fit side by side on a 5.4-inch phone or with large text.
+            FlowRow(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onFeel) { Text(if(dev.hnm.workbench.core.companion.WristPatterns.hasSound(pattern)) { if(dev.hnm.workbench.core.companion.WristPatterns.hasHaptics(pattern)) "Hear & feel" else "Hear" } else "Feel") }
                 OutlinedButton(onClick = { showMenu = true }) { Text("More") }
                 if (attribution != null) TextButton(onClick = { showReference = true }) { Text("Reference") }
