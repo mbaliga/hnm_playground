@@ -39,7 +39,7 @@ final class FirstRunTests: XCTestCase {
     }
 
     func test2_DrawWithAFinger() {
-        app.launch()
+        launch(until: "Make")
         element("Make").tap()
         beginning("Touch").tap()
         let pad = beginning("Touch pad")
@@ -52,7 +52,7 @@ final class FirstRunTests: XCTestCase {
     }
 
     func test3_EditorExportAndShare() {
-        app.launch()
+        launch(until: "Make")
         element("Make").tap()
         beginning("Touch").tap()
         let pad = beginning("Touch pad")
@@ -75,10 +75,16 @@ final class FirstRunTests: XCTestCase {
     }
 
     func test4_Device() {
-        app.launch()
+        launch(until: "Device")
         element("Device").tap()
         XCTAssertTrue(beginning("Playback").waitForExistence(timeout: 20))
         shoot("9-device")
+    }
+
+    /// The system calls the app launched before its first screen is drawn, which takes a slow simulator seconds.
+    private func launch(until label: String) {
+        app.launch()
+        XCTAssertTrue(element(label).waitForExistence(timeout: 60), "the first screen shows \(label)")
     }
 
     private func element(_ label: String) -> XCUIElement {

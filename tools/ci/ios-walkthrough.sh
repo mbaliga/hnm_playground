@@ -18,8 +18,11 @@ walk() { # name, device type
   mkdir -p "$pictures/$1"
   # TEST_RUNNER_ variables reach the test process without their prefix.
   TEST_RUNNER_HAFX_PICTURES="$pictures/$1" xcodebuild test-without-building -xctestrun "$run" -destination "id=$id" \
-    2>&1 | grep -vE '^\s*$|IDETestOperationsObserver' | tail -80
+    2>&1 | grep -vE '^\s*$|IDETestOperationsObserver' > "$pictures/$1/log.txt"
   local result=${PIPESTATUS[0]}
+  tail -40 "$pictures/$1/log.txt"
+  # The end of the log is the last test; what failed may be the first.
+  grep -E "error: |Test Case .* (passed|failed)" "$pictures/$1/log.txt" || true
   xcrun simctl shutdown "$id"
   xcrun simctl delete "$id"
   return "$result"

@@ -70,11 +70,6 @@ jobs:
         with:
           path: ~/.konan
           key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
-      - name: What is here (temporary)
-        run: |
-          xcodebuild -version; java -XshowSettings:properties -version 2>&1 | grep os.arch; xcrun simctl list runtimes
-          H="$(xcrun --sdk iphoneos --show-sdk-path)/System/Library/Frameworks/CoreHaptics.framework/Headers"
-          ls "$H"; cat "$H/CHHapticEngine.h" "$H/CHHapticPatternPlayer.h" | grep -v '^$'; cat "$H"/CHHaptic*Param*.h | grep -v '^$'
       - name: Core and app tests on the simulator
         run: |
           target=$([ "$(uname -m)" = x86_64 ] && echo iosX64 || echo iosSimulatorArm64)
@@ -86,13 +81,6 @@ jobs:
             -derivedDataPath build/ios ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO | tail -60
       - name: Walk through it
         run: tools/ci/ios-walkthrough.sh build/ios pictures
-      - name: Show the pictures (temporary)
-        if: always()
-        run: |
-          for f in pictures/*/*.png; do
-            sips -s format jpeg -s formatOptions 45 -Z 620 "$f" --out p.jpg > /dev/null
-            echo "PICTURE $f"; echo "BEGINJPG"; base64 -i p.jpg | fold -w 400; echo "ENDJPG"
-          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
