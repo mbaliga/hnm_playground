@@ -26,8 +26,9 @@ What decides how an effect feels is in `core`, in plain Kotlin that runs on the 
 
 Every screen, the editor and its state already ran in Compose Multiplatform with nothing Android-specific in them, and
 Compose is stable on iOS. A SwiftUI version would have been a second app to keep in step. The motor does not go through
-Compose at all: Kotlin calls Core Haptics directly. The price is size and a start that is slower than a native
-screen's; see [Size and speed](#size-and-speed).
+Compose at all: Kotlin calls Core Haptics directly. The price is size: the release build for a
+device takes 35 MB installed and 12 MB compressed. How fast it starts and how evenly it scrolls has not been measured
+on a phone yet.
 
 ## Build and check
 
