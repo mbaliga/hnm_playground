@@ -32,10 +32,8 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: editor-preview
-          path: ui/build/preview/workbench.png
+          path: ui/build/preview/*.png
+          retention-days: 7
           if-no-files-found: ignore
 
-      # NOTE: the Android app + controller-HID backends are not yet wired into the Gradle build
-      # (they need the Android SDK / native toolchains). When :backend-android lands, add an
-      # `android-actions/setup-android` step and `./gradlew :androidApp:assembleDebug` here. See
-      # docs/MODULES.md.
+      # The Android app is built and run by android.yml, the desktop packages by desktop.yml.

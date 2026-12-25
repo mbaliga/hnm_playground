@@ -31,7 +31,7 @@ fun PalettePanel(state: EditorState, modifier: Modifier = Modifier) {
                 val supported = type in state.capabilities.supportedPrimitives
                 FilterChip(
                     selected = false,
-                    onClick = { state.addPrimitive(type) },
+                    onClick = { state.addPrimitive(type); state.feelChange() },
                     label = {
                         Text(
                             type.name.lowercase().replace('_', ' '),

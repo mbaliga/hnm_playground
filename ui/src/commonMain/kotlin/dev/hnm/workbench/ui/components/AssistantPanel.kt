@@ -56,7 +56,7 @@ fun AssistantPanel(state: EditorState, modifier: Modifier = Modifier) {
 
     fun run(prompt: String) {
         text = prompt
-        scope.launch { state.generate(prompt) }
+        scope.launch { if (state.generate(prompt)) state.feelChange() }
     }
 
     Column(modifier.fillMaxWidth()) {

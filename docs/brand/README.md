@@ -23,7 +23,7 @@
 |---|---|---|
 | Android launcher | `androidApp/src/main/res/mipmap-anydpi/ic_launcher.xml`: an adaptive icon made of a colour background and `drawable/ic_launcher_foreground.xml`. The same glyphs are the Android 13+ themed-icon `monochrome` layer. | `values/` vs `values-night/ic_launcher_colors.xml` |
 | Desktop window / taskbar | `ui/src/jvmMain/resources/icons/hafx-studio-icon-{light,dark}.png` (512 px renders of the SVGs) | `isSystemInDarkTheme()` in `ui/.../Main.kt` |
-| Linux packages (`packageDeb`, `packageAppImage`) | the light PNG, via `nativeDistributions.linux.iconFile` | one icon per package |
+| Linux packages (`packageDeb`, `packageAppImage`) | the light PNG, via `nativeDistributions.linux.iconFile`. The `.ico` and `.icns` for Windows and macOS in `ui/packaging/` are made from the same PNG | one icon per package |
 
 ## Adaptive-icon geometry
 

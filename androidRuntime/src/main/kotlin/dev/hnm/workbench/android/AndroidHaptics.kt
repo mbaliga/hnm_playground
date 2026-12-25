@@ -8,6 +8,7 @@ import android.os.VibrationAttributes
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
+import dev.hnm.workbench.core.dsp.AmplitudeTimeline
 import dev.hnm.workbench.core.ir.Continuous
 import dev.hnm.workbench.core.ir.HapticAudioPattern
 import dev.hnm.workbench.core.ir.HapticEvent
@@ -40,12 +41,8 @@ object AndroidHaptics {
     /** ERM-style motors need ~tens of ms to spin up to a felt level; floor every short pulse to this. */
     private const val MIN_PULSE_MS = 70L
 
-    private val PREDEFINED_EFFECTS = listOf(
-        "CLICK" to VibrationEffect.EFFECT_CLICK,
-        "TICK" to VibrationEffect.EFFECT_TICK,
-        "HEAVY_CLICK" to VibrationEffect.EFFECT_HEAVY_CLICK,
-        "DOUBLE_CLICK" to VibrationEffect.EFFECT_DOUBLE_CLICK,
-    )
+    /** Length of a tap that lands on top of an amplitude-shaped buzz. */
+    private const val TAP_IN_BUZZ_MS = 30L
 
     fun vibrator(context: Context): Vibrator {
         val manager = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
@@ -67,7 +64,7 @@ object AndroidHaptics {
             hasVibrator = hasVibrator,
             hasAmplitudeControl = hasAmplitude,
             supportedPrimitives = supported,
-            hasFrequencyControl = false, // Android exposes no public PWLE/frequency API.
+            hasFrequencyControl = false, // Android 16 envelope effects are not used by this renderer yet.
             actuatorType = actuator,
         )
     }
@@ -78,9 +75,8 @@ object AndroidHaptics {
      *
      * Reads the real introspection APIs at the level the compile SDK exposes:
      *  - resonant frequency + Q factor are API 34 (`getResonantFrequency()` / `getQFactor()`), guarded.
-     *  - envelope/PWLE support (`areEnvelopeEffectsSupported()`, API 36) isn't in this compile SDK, so it
-     *    is reported false here; bump compileSdk to 36 to populate it. Frequency control stays false
-     *    because no public PWLE API exists below Android 16.
+     *  - envelope/PWLE effects (API 36) are reported false because this renderer does not use them yet;
+     *    a pattern's frequency contour is played as amplitude only.
      */
     fun probeProfile(vibrator: Vibrator): DeviceProfile {
         val caps = probe(vibrator)
@@ -114,10 +110,16 @@ object AndroidHaptics {
 
     /** Predefined effects the device explicitly reports as supported (UNKNOWN/NO are omitted). */
     fun supportedEffects(vibrator: Vibrator): List<String> {
-        val support = vibrator.areEffectsSupported(*PREDEFINED_EFFECTS.map { it.second }.toIntArray())
-        return PREDEFINED_EFFECTS.filterIndexed { i, _ ->
+        // Explicit constants preserve Android's @IntDef validation at this platform boundary.
+        val support = vibrator.areEffectsSupported(
+            VibrationEffect.EFFECT_CLICK,
+            VibrationEffect.EFFECT_TICK,
+            VibrationEffect.EFFECT_HEAVY_CLICK,
+            VibrationEffect.EFFECT_DOUBLE_CLICK,
+        )
+        return listOf("CLICK", "TICK", "HEAVY_CLICK", "DOUBLE_CLICK").filterIndexed { i, _ ->
             support.getOrNull(i) == Vibrator.VIBRATION_EFFECT_SUPPORT_YES
-        }.map { it.first }
+        }
     }
 
     /** An honest label that doesn't over-claim ERM when the API simply isn't exposing the LRA. */
@@ -146,12 +148,12 @@ object AndroidHaptics {
         }
         // 1) Native composition primitives.
         if (commands.all { it is PlayPrimitive }) {
-            composePrimitives(commands.filterIsInstance<PlayPrimitive>())?.let { vibrateSafely(vibrator, it, onError) }
+            composePrimitives(vibrator, commands.filterIsInstance<PlayPrimitive>())?.let { vibrateSafely(vibrator, it, onError) }
             return
         }
         // 2) Discrete taps with no primitive support -> OEM-tuned predefined effects, scheduled in time.
-        val events = pattern.tracks.filterIsInstance<HapticTrack>().filterNot { it.muted }.flatMap { it.events }
-        if (events.isNotEmpty() && events.all { it is Transient || it is Primitive }) {
+        val events = pattern.tracks.filterIsInstance<HapticTrack>().filterNot { it.muted }.flatMap { it.events }.filter { when(it) { is Transient -> it.intensity>0; is Primitive -> it.scale>0; is Continuous -> it.intensity>0 } }
+        if (!vibrator.hasAmplitudeControl() && events.isNotEmpty() && events.all { it is Transient || it is Primitive }) {
             val base = SystemClock.uptimeMillis()
             events.sortedBy { it.time }.forEach { event ->
                 val effect = predefinedFor(event)
@@ -160,7 +162,7 @@ object AndroidHaptics {
             return
         }
         // 3) Sustained / mixed content -> stitched waveform.
-        buildWaveform(commands)?.let { vibrateSafely(vibrator, it, onError) }
+        buildWaveform(commands, vibrator.hasAmplitudeControl())?.let { vibrateSafely(vibrator, it, onError) }
             ?: onError("Could not build a vibration for this pattern.")
     }
 
@@ -229,72 +231,27 @@ object AndroidHaptics {
     }
 
     /**
-     * Stitch a schedule into one waveform timeline. Each event becomes an "on" segment (one-shots and
-     * primitives get at least [MIN_PULSE_MS] so an ERM is actually felt; waveforms keep their own
-     * envelope), with "off" gaps between events. On no-amplitude hardware the amplitudes collapse to
-     * on/off automatically.
+     * Lay a schedule over one waveform (one motor plays one waveform at a time). Short pulses get a
+     * minimum length so an on/off motor is actually felt; where taps sit inside an amplitude-shaped
+     * buzz they are kept short, so they still read as taps.
      */
-    private fun buildWaveform(commands: List<HapticCommand>): VibrationEffect? {
-        data class Seg(val startMs: Long, val durMs: Long, val amp: Int)
-
-        val segments = mutableListOf<Seg>()
-        for (command in commands) {
-            val startMs = (command.atSeconds * 1000).toLong().coerceAtLeast(0L)
-            when (command) {
-                is PlayOneShot ->
-                    segments += Seg(startMs, maxOf(command.durationMs, MIN_PULSE_MS), command.amplitude.coerceIn(1, 255))
-                is PlayPrimitive ->
-                    segments += Seg(startMs, MIN_PULSE_MS, (command.scale * 255).toInt().coerceIn(1, 255))
-                is PlayWaveform -> {
-                    var local = 0L
-                    for (i in command.timingsMs.indices) {
-                        val amp = command.amplitudes.getOrElse(i) { 0 }
-                        if (amp > 0) segments += Seg(startMs + local, command.timingsMs[i].coerceAtLeast(1L), amp.coerceIn(1, 255))
-                        local += command.timingsMs[i]
-                    }
-                }
-                is PlayEnvelope -> {
-                    // True PWLE (amplitude+frequency) needs Android 16 WaveformEnvelopeBuilder (API 36),
-                    // which is above this compile SDK — so collapse to an amplitude waveform here. The
-                    // frequency contour is preserved in the IR/core and surfaces on capable hardware once
-                    // compileSdk is bumped to 36. See AndroidHaptics.probeProfile() KDoc.
-                    command.points.forEachIndexed { i, p ->
-                        val nextMs = command.points.getOrNull(i + 1)?.timeMs ?: (p.timeMs + 16L)
-                        val durMs = (nextMs - p.timeMs).coerceAtLeast(1L)
-                        val amp = (p.amplitude * 255).toInt().coerceIn(0, 255)
-                        if (amp > 0) segments += Seg(startMs + p.timeMs, durMs, amp.coerceIn(1, 255))
-                    }
-                }
-                else -> {}
-            }
-        }
-        if (segments.isEmpty()) return null
-        segments.sortBy { it.startMs }
-
-        val timings = mutableListOf<Long>()
-        val amplitudes = mutableListOf<Int>()
-        var cursor = 0L
-        for (seg in segments) {
-            val start = maxOf(seg.startMs, cursor)
-            if (start > cursor) {
-                timings += (start - cursor)
-                amplitudes += 0
-            }
-            timings += seg.durMs
-            amplitudes += seg.amp
-            cursor = start + seg.durMs
-        }
-        return VibrationEffect.createWaveform(timings.toLongArray(), amplitudes.toIntArray(), -1)
+    private fun buildWaveform(commands: List<HapticCommand>, hasAmplitudeControl: Boolean): VibrationEffect? {
+        val shaped = hasAmplitudeControl && commands.any { it is PlayWaveform || it is PlayEnvelope }
+        val (timings, amplitudes) = AmplitudeTimeline.build(commands, if (shaped) TAP_IN_BUZZ_MS else MIN_PULSE_MS) ?: return null
+        return VibrationEffect.createWaveform(timings, amplitudes, -1)
     }
 
-    private fun composePrimitives(primitives: List<PlayPrimitive>): VibrationEffect? {
+    private fun composePrimitives(vibrator: Vibrator, primitives: List<PlayPrimitive>): VibrationEffect? {
         if (primitives.isEmpty()) return null
         val composition = VibrationEffect.startComposition()
-        var prevAt = 0.0
+        var cursorMs = 0L
         primitives.forEach { cmd ->
-            val delayMs = ((cmd.atSeconds - prevAt) * 1000).toInt().coerceAtLeast(0)
-            composition.addPrimitive(primitiveId(cmd.type), cmd.scale.coerceIn(0f, 1f), delayMs)
-            prevAt = cmd.atSeconds
+            val startMs = (cmd.atSeconds * 1000).toLong()
+            val delayMs = (startMs - cursorMs).coerceAtLeast(0).toInt()
+            val id = primitiveId(cmd.type)
+            composition.addPrimitive(id, cmd.scale.coerceIn(0f, 1f), delayMs)
+            val duration = vibrator.getPrimitiveDurations(id).firstOrNull()?.toLong() ?: 0L
+            cursorMs = maxOf(startMs, cursorMs) + duration
         }
         return composition.compose()
     }

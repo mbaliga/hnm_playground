@@ -1,11 +1,16 @@
 package dev.hnm.workbench.core.design
 
+import dev.hnm.workbench.core.ir.AudioTrack
 import dev.hnm.workbench.core.ir.Continuous
 import dev.hnm.workbench.core.ir.Envelope
 import dev.hnm.workbench.core.ir.HapticAudioPattern
 import dev.hnm.workbench.core.ir.HapticEvent
 import dev.hnm.workbench.core.ir.HapticTrack
+import dev.hnm.workbench.core.ir.OscEvent
+import dev.hnm.workbench.core.ir.ParameterCurve
 import dev.hnm.workbench.core.ir.Primitive
+import dev.hnm.workbench.core.ir.SampleEvent
+import dev.hnm.workbench.core.ir.Track
 import dev.hnm.workbench.core.ir.Transient
 import dev.hnm.workbench.core.library.BuiltInPatterns
 
@@ -76,23 +81,30 @@ class OnDevicePatternGenerator : PatternGenerator {
             )
         }
 
-        // 1) Edit intent — adjust the existing pattern in place.
+        // 1) A thing people name — rain, a purr, footsteps — is a request for that thing, even when it comes
+        //    with a word that could also be an edit ("slower rain"). "Make the rain softer" is an edit.
+        if (!anyOf(p, "make", "a bit", "a little")) {
+            SceneSynth.generate(p, displayName(prompt))?.let { return it }
+        }
+
+        // 2) Edit intent — adjust the existing pattern in place.
         if (current != null) {
             val edit = tryEdit(p, current)
             if (edit != null) return edit
         }
+        SceneSynth.generate(p, displayName(prompt))?.let { return it } // "make it rain" changes nothing, so it is new
 
-        // 2) Material strike — a concrete physical source wins over generic "tap/click" built-ins
+        // 3) Material strike — a concrete physical source wins over generic "tap/click" built-ins
         //    (so "metal tap" is a metal strike, not a bare tap).
         materialFor(p)?.let { preset ->
             return GenerationResult(
                 ModalSynth.toPattern(preset.material, name = displayName(prompt)),
-                "Struck a ${preset.displayName.lowercase()} object: one modal model drives both the contact sound and the felt ring-down. Edit it with \"shorter\" or \"brighter\".",
+                "Struck a ${preset.displayName.lowercase()} object: one modal model drives both the contact sound and the felt ring-down. Edit it with \"shorter\" or \"softer\".",
                 "on-device",
             )
         }
 
-        // 3) Texture field (scrub-a-surface) — also a concrete source, checked before built-ins.
+        // 4) Texture field (scrub-a-surface) — also a concrete source, checked before built-ins.
         if (anyOf(p, "rough", "coarse", "grain", "grainy", "texture", "scrub", "sandpaper", "gritty", "fine", "smooth surface")) {
             val roughness = when {
                 anyOf(p, "very rough", "coarse", "gritty", "sandpaper") -> 0.9
@@ -115,7 +127,7 @@ class OnDevicePatternGenerator : PatternGenerator {
             )
         }
 
-        // 4) Motion primitive by name.
+        // 5) Motion primitive by name.
         motionFor(p)?.let { mp ->
             return GenerationResult(
                 MotionPrimitives.toPattern(mp).copy(name = displayName(prompt)),
@@ -124,19 +136,19 @@ class OnDevicePatternGenerator : PatternGenerator {
             )
         }
 
-        // 5) Named / semantic built-ins (effect words + generic tap/click catch-alls).
+        // 6) Named / semantic built-ins (effect words + generic tap/click catch-alls).
         builtinFor(p)?.let { (pat, why) ->
             return GenerationResult(pat.copy(name = displayName(prompt)), why, "on-device")
         }
 
-        // 6) From-scratch synthesis from felt dimensions.
+        // 7) From-scratch synthesis from felt dimensions.
         return synthesize(p, displayName(prompt))
     }
 
     // --- editing ---------------------------------------------------------------
 
     private fun tryEdit(p: String, current: HapticAudioPattern): GenerationResult? {
-        val track = current.tracks.filterIsInstance<HapticTrack>().firstOrNull() ?: return null
+        if (current.tracks.none { it is HapticTrack }) return null
         val notes = mutableListOf<String>()
 
         var intensityScale = 1.0
@@ -175,11 +187,31 @@ class OnDevicePatternGenerator : PatternGenerator {
 
         if (!matched) return null
 
-        val edited = track.events.map { e ->
-            scaleEvent(e, intensityScale, sharpnessDelta, timeScale, durationScale)
-        }
+        // Sound and touch are one effect: whatever moves in time or level moves in every track.
         val newPattern = current.copy(
-            tracks = current.tracks.map { if (it === track) track.copy(events = edited) else it },
+            tracks = current.tracks.map { t ->
+                // A curve spans its event, so a shaped track stretches as a whole.
+                val hold = if (t.curves().isEmpty()) durationScale else timeScale
+                when (t) {
+                    is HapticTrack -> t.copy(
+                        events = t.events.map { scaleEvent(it, intensityScale, sharpnessDelta, timeScale, hold) },
+                        curves = t.curves.map { it.stretched(timeScale) },
+                    )
+                    is AudioTrack -> t.copy(
+                        events = t.events.map { e ->
+                            when (e) {
+                                is OscEvent -> e.copy(
+                                    time = e.time * timeScale,
+                                    duration = (e.duration * hold).coerceAtLeast(0.005),
+                                    gain = (e.gain * intensityScale).coerceIn(0.0, 1.0),
+                                )
+                                is SampleEvent -> e.copy(time = e.time * timeScale, gain = (e.gain * intensityScale).coerceIn(0.0, 1.0))
+                            }
+                        },
+                        curves = t.curves.map { it.stretched(timeScale) },
+                    )
+                }
+            },
         )
         return GenerationResult(
             newPattern,
@@ -187,6 +219,10 @@ class OnDevicePatternGenerator : PatternGenerator {
             "on-device",
         )
     }
+
+    private fun Track.curves(): List<ParameterCurve> = when (this) { is HapticTrack -> curves; is AudioTrack -> curves }
+
+    private fun ParameterCurve.stretched(by: Double) = copy(points = points.map { it.copy(time = it.time * by) })
 
     private fun scaleEvent(
         e: HapticEvent,
@@ -342,7 +378,7 @@ class OnDevicePatternGenerator : PatternGenerator {
 
     // --- helpers ---------------------------------------------------------------
 
-    private fun anyOf(haystack: String, vararg needles: String) = needles.any { haystack.contains(it) }
+    private fun anyOf(haystack: String, vararg needles: String) = SceneSynth.says(haystack, *needles)
     private fun pct(v: Double) = "${(v * 100).toInt()}%"
     private fun ms(s: Double) = "${(s * 1000).toInt()}"
     private fun vel(v: Double) = if (v >= 1.4) "fast" else if (v <= 0.7) "slow" else "moderate speed"
@@ -352,9 +388,11 @@ class OnDevicePatternGenerator : PatternGenerator {
         return "$i, $s"
     }
 
-    /** A short, human title from the prompt (first few words, capitalized). */
+    /** A short, human title: as many whole words of the prompt as fit, capitalized. */
     private fun displayName(prompt: String): String {
-        val words = prompt.trim().split(Regex("\\s+")).take(4).joinToString(" ")
-        return words.replaceFirstChar { it.uppercase() }.take(40).ifBlank { "Generated" }
+        val words = prompt.trim().split(Regex("\\s+"))
+        var title = words.first()
+        for (word in words.drop(1)) if (title.length + word.length < 32) title += " $word" else break
+        return title.replaceFirstChar { it.uppercase() }.take(40).ifBlank { "Generated" }
     }
 }

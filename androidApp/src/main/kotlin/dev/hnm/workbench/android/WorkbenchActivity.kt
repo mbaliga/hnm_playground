@@ -1,62 +1,188 @@
 package dev.hnm.workbench.android
 
 import android.content.Intent
+import android.graphics.Color
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.Vibrator
-import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
-import dev.hnm.workbench.core.playback.HapticCapabilities
-import dev.hnm.workbench.ui.WorkbenchApp
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import dev.hnm.workbench.core.companion.WorkspaceFiles
+import dev.hnm.workbench.core.companion.WristPatterns
+import dev.hnm.workbench.core.design.SoundToHaptics
+import dev.hnm.workbench.core.device.DeviceDatabase
+import dev.hnm.workbench.core.library.BuiltInPatterns
+import dev.hnm.workbench.core.playback.InterfaceFeelLevel
+import dev.hnm.workbench.ui.AppShell
 import dev.hnm.workbench.ui.model.EditorState
+import dev.hnm.workbench.ui.model.WorkspaceMode
+import dev.hnm.workbench.ui.nav.AppTab
+import dev.hnm.workbench.ui.theme.WorkbenchTheme
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
 
 /**
- * The main experience: hosts the shared Compose [WorkbenchApp] and wires its Play button to the real
- * actuator + speaker via [AndroidPatternPlayer]. The editor's target profile is initialized from what
- * this device actually reports, so the on-screen schedule matches what gets played. A "Gallery" button
- * jumps to the flat feel-test list ([MainActivity]).
+ * The app's only screen: hosts the shared Compose UI and gives it the phone's motor, speaker, private
+ * storage and file pickers.
  */
 class WorkbenchActivity : ComponentActivity() {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val draftHandler = Handler(Looper.getMainLooper())
+    private lateinit var state: EditorState
+    private lateinit var player: AndroidPatternPlayer
+    private lateinit var store: AndroidWorkspaceStore
 
-    private val handler = Handler(Looper.getMainLooper())
-    private val audio = AudioPlayer()
-    private lateinit var vibrator: Vibrator
-    private var capabilities: HapticCapabilities = HapticCapabilities.LRA_FULL
+    private val pendingExport get() = File(cacheDir, "hafx-pending-export")
+
+    private val openDocument = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            runCatching {
+                val effects = withContext(Dispatchers.IO) {
+                    val bytes = contentResolver.openInputStream(uri)?.use { it.readBounded(WorkspaceFiles.MAX_BACKUP_BYTES) }
+                        ?: error("File unavailable")
+                    WorkspaceFiles.decode(bytes)
+                }
+                val added = store.library.importEffects(effects)
+                state.workspaceMessage = "Imported $added effects. Find them in Yours. Your draft is unchanged."
+            }.onFailure { state.workspaceMessage = "Import failed: ${it.message}" }
+        }
+    }
+
+    private val openSound = registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) scope.launch {
+            state.soundLoading()
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    val clip = SoundFileDecoder.decode(applicationContext, uri)
+                    clip to SoundToHaptics.analyze(clip)
+                }
+            }.onSuccess { (clip, analysis) -> state.onSoundPicked(clip, analysis) }
+                .onFailure { state.onSoundFailed("Could not use this file: ${it.message ?: "unknown format"}") }
+        }
+    }
+
+    private val createDocument = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        val uri = result.data?.data
+        if (result.resultCode == RESULT_OK && uri != null) scope.launch {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    contentResolver.openOutputStream(uri, "wt")?.use { out -> pendingExport.inputStream().use { it.copyTo(out) } }
+                        ?: error("File unavailable")
+                }
+                state.workspaceMessage = "File saved"
+            }.onFailure { state.workspaceMessage = "Export failed: ${it.message}" }
+            pendingExport.delete()
+        } else pendingExport.delete()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // The app is dark in both system themes, so the bars always need light icons.
+        val bars = SystemBarStyle.dark(Color.TRANSPARENT)
+        enableEdgeToEdge(statusBarStyle = bars, navigationBarStyle = bars)
         super.onCreate(savedInstanceState)
-
-        vibrator = AndroidHaptics.vibrator(this)
-        capabilities = AndroidHaptics.probe(vibrator)
-
-        val state = EditorState().apply {
-            capabilities = this@WorkbenchActivity.capabilities
-            player = AndroidPatternPlayer(
-                vibrator = vibrator,
-                capabilities = this@WorkbenchActivity.capabilities,
-                handler = handler,
-                audio = audio,
-                onMessage = { toast(it) },
-            )
+        store = AndroidWorkspaceStore.get(this)
+        val vibrator = AndroidHaptics.vibrator(this)
+        val capabilities = AndroidHaptics.probe(vibrator)
+        player = AndroidPatternPlayer(vibrator, applicationContext, capabilities)
+        state = EditorState(store.library, store.loadDraft() ?: BuiltInPatterns.CONFIRM) { pattern ->
+            draftHandler.removeCallbacksAndMessages(null)
+            draftHandler.postDelayed({
+                runCatching { store.saveDraft(pattern) }.onFailure { state.workspaceMessage = "Draft not saved: ${it.message}" }
+            }, 250)
+        }.apply {
+            this.capabilities = capabilities
+            playbackCapabilities = capabilities
+            playbackDeviceName = "${Build.MANUFACTURER} ${Build.MODEL}"
+            this.player = this@WorkbenchActivity.player
+            workspaceMessage = store.notice.value
+            recoveryAvailable = store.needsRecovery
+            recoveryBackupAvailable = store.hasRecoveryBackup
+            exportRecoveryBackup = {
+                runCatching { store.recoveryBackup() }
+                    .onSuccess { exportFile?.invoke("hafx-library-recovery.json", "application/json", it) }
+                    .onFailure { workspaceMessage = "Could not export recovery file: ${it.message}" }
+            }
+            recoverLibrary = {
+                runCatching { store.recoverLibrary() }
+                    .onSuccess {
+                        recoveryAvailable = false
+                        recoveryBackupAvailable = store.hasRecoveryBackup
+                        workspaceMessage = store.notice.value
+                    }
+                    .onFailure { workspaceMessage = "Recovery failed: ${it.message}" }
+            }
+            importFile = { launchPicker { openDocument.launch(arrayOf("application/json", "text/*", "application/octet-stream")) } }
+            pickSound = { launchPicker { openSound.launch(arrayOf("audio/*", "application/ogg")) } }
+            exportFile = { name, mime, bytes ->
+                launchPicker {
+                    pendingExport.writeBytes(bytes)
+                    createDocument.launch(Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = mime
+                        putExtra(Intent.EXTRA_TITLE, name)
+                    })
+                }
+            }
+            shareExport = { text ->
+                launchPicker {
+                    startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, text)
+                    }, "Share HAfx export"))
+                }
+            }
         }
+        val preferences = getSharedPreferences("hafx_workspace", MODE_PRIVATE)
+        runCatching { state.workspaceMode = WorkspaceMode.valueOf(preferences.getString("mode", "VIBE")!!) }
+        runCatching { state.interfaceFeelLevel = InterfaceFeelLevel.valueOf(preferences.getString("feel", "SUBTLE")!!) }
+        state.instantFeel = preferences.getBoolean("instant", true)
+        scope.launch { store.version.collect { state.libraryVersion = it } }
 
+        // Someone with nothing of their own yet starts where things are made; everyone else at home.
+        val firstTab = if (state.isNewcomer) AppTab.MAKE else AppTab.FEEL
         setContent {
-            WorkbenchApp(
-                state = state,
-                onOpenGallery = { startActivity(Intent(this, MainActivity::class.java)) },
-            )
+            WorkbenchTheme {
+                AppShell(
+                    state = state,
+                    onSelfTest = { state.audition(WristPatterns.doublePulse()) },
+                    onCaptureDeviceReport = { DeviceDatabase(listOf(AndroidHaptics.probeProfile(vibrator))).toJson() },
+                    reducedMotion = isSystemReducedMotion(this),
+                    initialTab = firstTab,
+                )
+            }
         }
+    }
+
+    /** Some phones ship without a file picker or share target; say so instead of crashing. */
+    private fun launchPicker(open: () -> Unit) {
+        runCatching(open).onFailure { state.workspaceMessage = "Could not open that: ${it.message}" }
+    }
+
+    override fun onStop() {
+        player.stop()
+        draftHandler.removeCallbacksAndMessages(null)
+        runCatching { store.saveDraft(state.pattern) }.onFailure { state.workspaceMessage = "Draft not saved: ${it.message}" }
+        getSharedPreferences("hafx_workspace", MODE_PRIVATE).edit()
+            .putString("mode", state.workspaceMode.name)
+            .putString("feel", state.interfaceFeelLevel.name)
+            .putBoolean("instant", state.instantFeel)
+            .apply()
+        super.onStop()
     }
 
     override fun onDestroy() {
-        audio.release()
-        handler.removeCallbacksAndMessages(null)
+        draftHandler.removeCallbacksAndMessages(null)
+        player.close()
+        scope.cancel()
         super.onDestroy()
-    }
-
-    private fun toast(message: String) {
-        Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
     }
 }

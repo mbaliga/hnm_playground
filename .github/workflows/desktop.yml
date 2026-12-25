@@ -1,0 +1,157 @@
+name: Desktop packages
+
+# Builds the desktop editor for Linux (.deb and .tar.gz), Windows (.msi) and macOS (.dmg), runs each
+# installed package without a display, and uploads the packages. Nothing here publishes a release.
+# The Windows and macOS packages are NOT signed: SmartScreen and Gatekeeper warn before opening them.
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  pull_request:
+    paths:
+      - 'core/**'
+      - 'ui/**'
+      - 'tools/**'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - '*.gradle.kts'
+      - '.github/workflows/desktop.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux:
+    name: Linux .deb and .tar.gz
+    # The oldest supported runner: a package built here also installs on newer systems, not the reverse.
+    runs-on: ubuntu-22.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Install packaging tools
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq fakeroot
+      - name: Build
+        run: ./gradlew :ui:packageDeb :ui:createDistributable --stacktrace
+      - name: Collect
+        run: |
+          mkdir -p dist
+          tools/linux/make-deb.sh dist
+          tools/linux/make-tarball.sh dist
+          ls -la dist
+          dpkg-deb -I dist/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hafx-studio-linux
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 30
+
+  linux-run:
+    name: Install and run on ${{ matrix.os }}
+    needs: linux
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: hafx-studio-linux
+          path: dist
+      - name: Install the .deb
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb imagemagick x11-utils desktop-file-utils
+          sudo apt-get install -y ./dist/*.deb
+          version="$(sed -n 's/^hafx.versionName=//p' gradle.properties)"
+          [ "$(dpkg-query -W -f '${Version}' hafx-studio)" = "$version" ]
+          entry=/usr/share/applications/hafx-studio.desktop
+          cat "$entry"
+          desktop-file-validate "$entry"
+          test -f "$(sed -n 's/^Icon=//p' "$entry")"
+          env -u DISPLAY hafx-studio --version | grep -x "HAfx Studio $version"
+      - name: Headless smoke run of the .deb
+        run: env -u DISPLAY hafx-studio --smoke smoke/deb
+      - name: Headless smoke run of the .tar.gz
+        run: |
+          mkdir unpacked && tar -xzf dist/*.tar.gz -C unpacked
+          env -u DISPLAY unpacked/*/hafx-studio --smoke smoke/tar
+          HOME="$PWD/unpacked" XDG_DATA_HOME= sh unpacked/*/add-to-menu.sh
+          desktop-file-validate unpacked/.local/share/applications/hafx-studio.desktop
+      - name: Open the real window
+        run: tools/ci/desktop-window.sh hafx-studio smoke/window.png
+      - name: Uninstall
+        run: |
+          sudo apt-get remove -y hafx-studio
+          [ ! -e /opt/hafx-studio ] && [ ! -e /usr/share/applications/hafx-studio.desktop ]
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: smoke-${{ matrix.os }}
+          path: smoke/
+          retention-days: 7
+
+  windows:
+    name: Windows .msi (unsigned)
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        shell: bash
+        run: ./gradlew :ui:packageMsi :ui:createDistributable --stacktrace
+      - name: Headless smoke run
+        shell: pwsh
+        run: |
+          $app = "ui/build/compose/binaries/main/app/HAfx Studio/HAfx Studio.exe"
+          $run = Start-Process -FilePath $app -ArgumentList '--smoke','smoke' -Wait -PassThru
+          Get-ChildItem smoke
+          if ($run.ExitCode -ne 0 -or -not (Test-Path smoke/home.png)) { throw "smoke run failed: $($run.ExitCode)" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hafx-studio-windows-UNSIGNED
+          path: ui/build/compose/binaries/main/msi/*.msi
+          if-no-files-found: error
+          retention-days: 30
+
+  macos:
+    name: macOS .dmg (unsigned)
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build
+        run: ./gradlew :ui:packageDmg :ui:createDistributable --stacktrace
+      - name: Headless smoke run
+        run: |
+          "ui/build/compose/binaries/main/app/HAfx Studio.app/Contents/MacOS/HAfx Studio" --smoke smoke
+          test -s smoke/home.png
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hafx-studio-macos-arm64-UNSIGNED
+          path: ui/build/compose/binaries/main/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 30

@@ -15,7 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -29,10 +29,10 @@ private data class Step(val n: String, val title: String, val body: String)
 
 private val STEPS = listOf(
     Step("1", "Describe it", "Type what you want in the Assistant — \"urgent alert\", \"metal tap\", \"gentle tick\" — and tap Generate. It builds a haptic + sound pattern and explains what it made."),
-    Step("2", "Feel it", "Tap ▶ Play to feel it on the actuator (and hear it). On desktop there's no actuator, so Play is disabled."),
-    Step("3", "Refine it", "Ask for edits in plain words — \"softer\", \"sharper\", \"longer\", \"slower\" — or drag the sliders in the Inspector on the right."),
+    Step("2", "Feel it", "Tap ▶ Play to feel it on the motor and hear it. A computer has no motor, so there the haptics are played as a low hum."),
+    Step("3", "Refine it", "Ask for edits in plain words — \"softer\", \"sharper\", \"longer\", \"slower\" — or drag the sliders in the Inspector."),
     Step("4", "Or design by hand", "Below the Assistant are the building blocks: motion primitives, texture fields, materials, a parameter navigator, the pattern library, and a rhythm-capture pad. Tap any tile to load it."),
-    Step("5", "Export", "The Export panel shows live Android VibrationEffect code, Apple AHAP, or the raw JSON for whatever you've built — copy it straight into an app."),
+    Step("5", "Export", "The Export panel turns whatever you've built into Android code, Apple AHAP, a waveform file or a HAfx file."),
 )
 
 /**
@@ -41,8 +41,8 @@ private val STEPS = listOf(
  * ropes; a "?" affordance in the header brings it back.
  */
 @Composable
-fun WalkthroughCard(modifier: Modifier = Modifier) {
-    var expanded by remember { mutableStateOf(true) }
+fun WalkthroughCard(modifier: Modifier = Modifier, initiallyOpen: Boolean = true) {
+    var expanded by rememberSaveable { mutableStateOf(initiallyOpen) }
 
     Column(
         modifier

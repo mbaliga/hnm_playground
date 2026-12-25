@@ -1,8 +1,11 @@
 package dev.hnm.workbench.core.export
 
+import dev.hnm.workbench.core.dsp.AmplitudeTimeline
+import dev.hnm.workbench.core.dsp.CurveSampler
 import dev.hnm.workbench.core.dsp.EnvelopeShaper
 import dev.hnm.workbench.core.dsp.HapticMapping
 import dev.hnm.workbench.core.ir.Continuous
+import dev.hnm.workbench.core.ir.CurveParam
 import dev.hnm.workbench.core.ir.HapticAudioPattern
 import dev.hnm.workbench.core.ir.HapticEvent
 import dev.hnm.workbench.core.ir.HapticTrack
@@ -24,17 +27,17 @@ import kotlin.math.roundToLong
  */
 object KotlinVibrationEffectExporter {
 
+    private const val CURVE_STEP_MS = 16
+
     fun export(pattern: HapticAudioPattern, target: HapticCapabilities = HapticCapabilities.LRA_FULL): String {
-        val events = pattern.tracks.filterIsInstance<HapticTrack>()
-            .filterNot { it.muted }
-            .flatMap { it.events }
-            .sortedBy { it.time }
+        val tracks = pattern.tracks.filterIsInstance<HapticTrack>().filterNot { it.muted }
+        val events = tracks.flatMap { it.events }.sortedBy { it.time }
 
         val funcName = functionName(pattern.name)
         val canCompose = target.supportedPrimitives.isNotEmpty() &&
-            events.all { it is Transient || it is Primitive }
+            events.isNotEmpty() && events.all { (it is Transient && HapticMapping.transientToPrimitive(it.sharpness, target.supportedPrimitives) != null) || (it is Primitive && it.type in target.supportedPrimitives) }
 
-        val body = if (canCompose) composition(events, target) else waveform(events)
+        val body = if (canCompose) composition(events, target) else waveform(tracks)
         return """
             |/** Generated from "${pattern.name}". */
             |fun $funcName(): VibrationEffect =
@@ -60,8 +63,8 @@ object KotlinVibrationEffectExporter {
         return sb.toString()
     }
 
-    private fun waveform(events: List<HapticEvent>): String {
-        val (timings, amps) = buildAmplitudeTimeline(events)
+    private fun waveform(tracks: List<HapticTrack>): String {
+        val (timings, amps) = buildAmplitudeTimeline(tracks)
         if (timings.isEmpty()) {
             return "    VibrationEffect.createOneShot(20, VibrationEffect.DEFAULT_AMPLITUDE)"
         }
@@ -74,29 +77,22 @@ object KotlinVibrationEffectExporter {
         |    }""".trimMargin()
     }
 
-    /** Build a run-length-encoded amplitude timeline (1 ms resolution) for createWaveform. */
-    fun buildAmplitudeTimeline(events: List<HapticEvent>): Pair<LongArray, IntArray> {
-        if (events.isEmpty()) return LongArray(0) to IntArray(0)
-        val endMs = events.maxOf { eventEndMs(it) }.toInt()
+    /**
+     * Build a run-length-encoded amplitude timeline (1 ms resolution) for createWaveform. A track's
+     * intensity curve shapes its continuous events, exactly as it does during playback.
+     */
+    fun buildAmplitudeTimeline(tracks: List<HapticTrack>): Pair<LongArray, IntArray> {
+        val endMs = tracks.flatMap { it.events }.maxOfOrNull { eventEndMs(it) }?.toInt() ?: 0
         if (endMs <= 0) return LongArray(0) to IntArray(0)
         val env = IntArray(endMs + 1)
-        for (e in events) fillEnvelope(e, env)
-
-        // Run-length encode contiguous equal amplitudes into (timings, amplitudes).
-        val timings = ArrayList<Long>()
-        val amps = ArrayList<Int>()
-        var runStart = 0
-        for (i in 1..env.size) {
-            if (i == env.size || env[i] != env[runStart]) {
-                timings.add((i - runStart).toLong())
-                amps.add(env[runStart])
-                runStart = i
-            }
+        for (track in tracks) {
+            val curve = track.curves.firstOrNull { it.parameter == CurveParam.HAPTIC_INTENSITY }?.let(::CurveSampler)
+            for (e in track.events) fillEnvelope(e, env, curve)
         }
-        return timings.toLongArray() to amps.toIntArray()
+        return AmplitudeTimeline.runs(env)
     }
 
-    private fun fillEnvelope(e: HapticEvent, env: IntArray) {
+    private fun fillEnvelope(e: HapticEvent, env: IntArray, curve: CurveSampler?) {
         when (e) {
             is Transient -> {
                 val start = (e.time * 1000).roundToInt()
@@ -113,7 +109,11 @@ object KotlinVibrationEffectExporter {
                 for (i in 0 until len) {
                     val idx = start + i
                     if (idx in env.indices) {
-                        val amp = HapticMapping.intensityToAmplitude255(e.intensity * shaper.gainAt(i / 1000.0))
+                        // A curve moves constantly; hold it for one playback step so the generated
+                        // arrays stay short enough to paste.
+                        val held = if (curve == null) i else i - i % CURVE_STEP_MS
+                        val level = curve?.valueAt(e.time + held / 1000.0) ?: 1.0
+                        val amp = HapticMapping.intensityToAmplitude255(e.intensity * level * shaper.gainAt(held / 1000.0))
                         env[idx] = maxOf(env[idx], amp)
                     }
                 }

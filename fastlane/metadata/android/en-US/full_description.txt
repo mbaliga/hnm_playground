@@ -1,0 +1,27 @@
+Make your own haptic effects on the phone that will play them. Say what you want to feel, and feel it a moment later in your hand. Change it with your fingers until it is right.
+
+SAY IT
+Type "rain on a tin roof", "a heartbeat that speeds up" or "metal tap". HAfx Studio builds the vibration and a matching sound, and tells you what it made. Then ask for "softer", "sharper" or "slower". It works from a built-in vocabulary on your phone, with no internet and no account.
+
+TURN A SOUND INTO TOUCH
+Choose a sound file. Its beats become taps and the rest becomes a buzz that follows it. Three sliders shape the result, and you feel each change as you let go.
+
+SHAPE IT BY HAND
+• Tap out a rhythm.
+• Strike glass, wood, metal or rubber.
+• Run over a texture, from smooth to rough.
+• Start from a motion: bounce, settle, spin.
+• Open anything on a timeline and tune every tap and buzz, with undo.
+
+USE IT
+• Android code, ready to paste into an app.
+• Apple AHAP, for iPhone apps.
+• A waveform file that Clackpad imports as your own key haptic.
+• The sound as a WAV, and the whole effect as an open, readable file.
+
+HONEST ABOUT YOUR PHONE
+Phones have very different motors. The Device tab shows what yours reports, and you can preview how an effect would fall back on others. On a phone with a weak or simple motor, haptics will feel weak or simple. That is the hardware, not the effect.
+
+PRIVATE BY DESIGN
+• No ads, no accounts, no analytics, no tracking.
+• No internet permission, so the app cannot send your effects anywhere. They leave only when you share or save them yourself, or through your phone's own backup if you use it.

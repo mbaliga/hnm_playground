@@ -56,7 +56,7 @@ fun MaterialPalette(state: EditorState, modifier: Modifier = Modifier) {
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             for (preset in MaterialPreset.entries) {
-                MaterialTile(preset.displayName, preset.material, onClick = { state.load(ModalSynth.toPattern(preset.material)) })
+                MaterialTile(preset.displayName, preset.material, onClick = { state.pick(ModalSynth.toPattern(preset.material)) })
             }
         }
 
@@ -73,7 +73,7 @@ fun MaterialPalette(state: EditorState, modifier: Modifier = Modifier) {
         MaterialSlider("damping", damping) { damping = it }
         MaterialSlider("brightness", brightness) { brightness = it }
         Row(Modifier.padding(top = 4.dp)) {
-            MaterialTile("Custom", custom, onClick = { state.load(ModalSynth.toPattern(custom)) })
+            MaterialTile("Custom", custom, onClick = { state.pick(ModalSynth.toPattern(custom)) })
         }
     }
 }

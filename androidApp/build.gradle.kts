@@ -8,14 +8,15 @@ plugins {
 
 android {
     namespace = "dev.hnm.workbench.android"
-    compileSdk = 35
+    compileSdk = 36
 
     defaultConfig {
+        // Permanent once the first Play production release is out: see docs/store/play-console.md.
         applicationId = "dev.hnm.workbench.android"
         minSdk = 31 // VibratorManager + VibrationEffect.Composition primitives
-        targetSdk = 34
-        versionCode = 16
-        versionName = "0.15.0"
+        targetSdk = 36
+        versionCode = providers.gradleProperty("hafx.versionCode").get().toInt()
+        versionName = providers.gradleProperty("hafx.versionName").get()
     }
 
     buildTypes {
@@ -38,6 +39,8 @@ kotlin {
 
 dependencies {
     implementation(project(":core"))
+    implementation(project(":androidRuntime"))
+    implementation(libs.kotlinx.coroutines.core)
     // The shared Compose workbench UI (timeline, palettes, library, inspector, export).
     implementation(project(":ui"))
 

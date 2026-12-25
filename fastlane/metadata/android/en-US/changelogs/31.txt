@@ -1,0 +1,7 @@
+The first release.
+
+• Describe a feeling in words and feel it straight away.
+• Turn a sound file into haptics, with sliders for strength, taps and body.
+• Tap out a rhythm, or start from a material, a texture or a motion.
+• Save your effects, refine them on a timeline, undo anything.
+• Export for Android, iPhone and Clackpad.

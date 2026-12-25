@@ -64,7 +64,7 @@ object AhapImporter {
                 HapticTrack(
                     id = "h1",
                     events = events.sortedBy { it.time },
-                    curves = curves,
+                    curves = joinCurves(curves, AhapSharpness.base(events)),
                 ),
             ),
             metadata = mapOf("imported" to "ahap"),
@@ -90,6 +90,16 @@ object AhapImporter {
             else -> null // AudioCustom / AudioContinuous etc. — not a haptic event
         }
     }
+
+    /** AHAP splits long curves into 16-point pieces; the IR keeps one curve per parameter. */
+    private fun joinCurves(curves: List<ParameterCurve>, sharpness: Double): List<ParameterCurve> =
+        curves.groupBy { it.parameter }.map { (parameter, pieces) ->
+            val points = pieces.flatMap { it.points }.sortedBy { it.time }
+                .let { all -> all.filterIndexed { i, p -> i == 0 || p != all[i - 1] } }
+            val shifted = if (parameter != CurveParam.HAPTIC_SHARPNESS) points
+                else points.map { it.copy(value = (it.value + sharpness).coerceIn(0.0, 1.0)) }
+            ParameterCurve(parameter = parameter, points = shifted, interpolation = Interpolation.LINEAR)
+        }
 
     private fun parseCurve(curve: JsonObject): ParameterCurve? {
         val parameter = when (curve["ParameterID"]?.jsonPrimitive?.contentOrNull()) {
