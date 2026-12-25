@@ -22,3 +22,27 @@ workflow (or the signed one), on a phone with vibration switched on and media vo
 11. **Turn the phone sideways, and set font size to the largest.** Every button can still be reached.
 12. **Device tab.** The motor details match the phone; switch *Feel changes straight away* off, and picking a
     material stays silent until you press play.
+
+# Checks on an iPhone
+
+Run the app from Xcode on the phone (a free Apple account is enough for your own device). Silent switch either way.
+
+1. **Tap "metal tap".** You feel and hear it at once, as one event.
+2. **Make → Touch. Drag slowly from bottom left to top right.** The buzz follows your finger: stronger going up, sharper
+   going right. Lift: *Feel it* plays the same sweep back.
+3. **Touch: three quick taps, then a pause.** They come back as three separate taps in the same rhythm.
+4. **In Voice Memos, share a recording to HAfx Studio.** The app opens on *From a sound*; the taps land on its beats.
+5. **Play a long effect ("rain on a tin roof") and have someone call you, or let an alarm go off.** It stops. After the
+   call, the next tap plays normally.
+6. **Refine or export → Apple AHAP → Share → Files, then import that file from *Feel*.** It feels the same as the
+   original.
+7. **Save an effect, close the app from the app switcher, open it again.** It is under *Yours*. Swiping from the left
+   edge goes back one step everywhere.
+8. **On the 12 mini: text size at its largest, then the phone sideways.** Every button can still be reached.
+
+# Checks on an iPad
+
+1. **Open it.** The effect is drawn across the top; tapping it plays a low hum, and each tap lights up as it sounds.
+2. **Make → Touch, draw something.** It plays back when you pause.
+3. **Use it beside another app, narrow and wide, and turn the iPad.** The layout changes and nothing is cut off.
+4. **Share → AirDrop an effect to the iPhone and open it there.** Now it can be felt.

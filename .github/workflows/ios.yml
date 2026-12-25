@@ -1,0 +1,124 @@
+name: iPhone and iPad
+
+# Compiles and tests the iOS app, and walks through it on an iPhone 12 mini and an iPad simulator. Nothing is
+# signed or uploaded: running on a real device needs an Apple developer team (iosApp/Configuration/App.xcconfig).
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: &paths
+      - 'core/**'
+      - 'ui/**'
+      - 'iosApp/**'
+      - 'gradle/**'
+      - 'gradle.properties'
+      - '*.gradle.kts'
+      - '.github/workflows/ios.yml'
+  pull_request:
+    paths: *paths
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ENABLE_IOS: '1'
+
+jobs:
+  typecheck:
+    name: Compile the iOS code (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Compile
+        run: ./gradlew :ui:compileKotlinIosArm64 :ui:compileTestKotlinIosSimulatorArm64 -Pkotlin.native.enableKlibsCrossCompilation=true --stacktrace
+
+  simulator:
+    name: Test and run on simulators (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 100
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-26, macos-15-intel]
+    steps:
+      - uses: actions/checkout@v4
+      - name: One version everywhere
+        run: |
+          grep -qx "MARKETING_VERSION = $(sed -n 's/^hafx.versionName=//p' gradle.properties)" iosApp/Configuration/App.xcconfig
+          grep -qx "CURRENT_PROJECT_VERSION = $(sed -n 's/^hafx.versionCode=//p' gradle.properties)" iosApp/Configuration/App.xcconfig
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Core and app tests on the simulator
+        run: |
+          target=$([ "$(uname -m)" = x86_64 ] && echo iosX64 || echo iosSimulatorArm64)
+          ./gradlew ":core:${target}Test" ":ui:${target}Test" --stacktrace
+      - name: Build the app
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project iosApp/HafxStudio.xcodeproj -scheme HafxStudio -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/ios ARCHS="$(uname -m)" CODE_SIGNING_ALLOWED=NO | tail -60
+      - name: Walk through it
+        run: tools/ci/ios-walkthrough.sh build/ios pictures
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-pictures-${{ matrix.os }}
+          path: pictures/
+          retention-days: 14
+          if-no-files-found: ignore
+
+  device:
+    name: Release build for a device (unsigned)
+    runs-on: macos-15-intel
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: actions/cache@v4
+        with:
+          path: ~/.konan
+          key: konan-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('gradle/libs.versions.toml') }}
+      - name: Build
+        env:
+          DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+        run: |
+          set -o pipefail
+          xcodebuild build -project iosApp/HafxStudio.xcodeproj -scheme HafxStudio -configuration Release -destination 'generic/platform=iOS' \
+            -derivedDataPath build/ios CODE_SIGNING_ALLOWED=NO | tail -40
+      - name: What a person downloads
+        run: |
+          app=build/ios/Build/Products/Release-iphoneos/HafxStudio.app
+          plutil -p "$app/Info.plist" | grep -E "Version|Identifier|Minimum"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          [ "$(lipo -archs "$app/HafxStudio")" = arm64 ]
+          # Debug symbols leave the app when it is archived for the store.
+          strip -x "$app/HafxStudio" || true
+          ls -la "$app"
+          mkdir -p Payload && cp -R "$app" Payload/ && zip -qry9 HafxStudio.ipa Payload
+          echo "Installed: $(du -sk "$app" | cut -f1) KB, compressed: $(du -k HafxStudio.ipa | cut -f1) KB"

@@ -1,0 +1,10 @@
+// The one place for the app's identity on Apple devices.
+// The bundle ID becomes permanent with the first upload to App Store Connect.
+APP_BUNDLE_ID = dev.hnm.workbench.ios
+
+// Your Apple developer team, for running on a device and for the store. Simulator builds need none.
+DEVELOPMENT_TEAM =
+
+// Keep equal to hafx.versionName and hafx.versionCode in gradle.properties; CI compares them.
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 31

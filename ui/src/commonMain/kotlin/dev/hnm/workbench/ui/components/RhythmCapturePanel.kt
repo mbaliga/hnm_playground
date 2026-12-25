@@ -31,8 +31,7 @@ import dev.hnm.workbench.ui.theme.WorkbenchColors
  * displayed as vertical markers on a mini timeline. "Load" converts the captured taps to a pattern
  * via [RhythmCapture] and replaces the current pattern in [state].
  *
- * On desktop/JVM the clock source is [System.currentTimeMillis]; on Android the same works because
- * this is commonMain Compose — the state operations in [EditorState.startOrTap] accept a Long ms.
+ * Taps are timed on a monotonic clock, so a change of the wall clock mid-rhythm can't bend it.
  */
 @Composable
 fun RhythmCapturePanel(state: EditorState, modifier: Modifier = Modifier) {
@@ -79,7 +78,7 @@ fun RhythmCapturePanel(state: EditorState, modifier: Modifier = Modifier) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(
                 onClick = {
-                    state.startOrTap(System.currentTimeMillis())
+                    state.startOrTap(sinceLaunch.elapsedNow().inWholeMilliseconds)
                     state.tickRhythm()
                     tapEpoch++
                 },
@@ -112,6 +111,8 @@ fun RhythmCapturePanel(state: EditorState, modifier: Modifier = Modifier) {
         }
     }
 }
+
+private val sinceLaunch = kotlin.time.TimeSource.Monotonic.markNow()
 
 private fun durationMs(taps: List<dev.hnm.workbench.core.design.Tap>): Int =
     if (taps.size < 2) 0 else ((taps.last().time - taps.first().time) * 1000).toInt()

@@ -97,7 +97,7 @@ private fun connect(state: EditorState, window: Frame) {
         ask("Import effect or library", FileDialog.LOAD)?.let { file ->
             runCatching {
                 require(file.length() <= WorkspaceFiles.MAX_BACKUP_BYTES) { "the file is larger than 4 MB" }
-                state.library.importEffects(WorkspaceFiles.decode(file.readBytes()))
+                state.library.importEffects(WorkspaceFiles.decode(file.readBytes(), file.nameWithoutExtension))
             }.onSuccess {
                 state.libraryVersion++
                 state.workspaceMessage = "Imported $it effects. Find them in Yours. Your draft is unchanged."

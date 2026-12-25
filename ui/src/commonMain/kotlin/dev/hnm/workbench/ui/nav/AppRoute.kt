@@ -5,10 +5,12 @@ package dev.hnm.workbench.ui.nav
  * Hand-rolled rather than a `navigation-compose` back stack — every non-tab destination here always
  * returns to a single tab, which a "return to" field expresses more simply than a real back stack.
  */
-enum class AppTab { FEEL, MAKE, DEVICE }
+enum class AppTab(val title: String) { FEEL("Feel"), MAKE("Make"), DEVICE("Device") }
 
 /** Make's source mini-flows (UX brief §6.2). */
 enum class MakeSourceKind(val title: String, val blurb: String) {
+    /** Only where [EditorState.touchPad][dev.hnm.workbench.ui.model.EditorState.touchPad] is set. */
+    TOUCH("Touch", "Draw it with a finger"),
     SOUND("From a sound", "Turn a recording into haptics"),
     RHYTHM("Rhythm", "Tap it out with a finger"),
     MATERIAL("Material", "Strike glass, wood, metal"),

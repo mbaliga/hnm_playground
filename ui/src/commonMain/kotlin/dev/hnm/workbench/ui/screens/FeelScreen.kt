@@ -7,12 +7,15 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -52,6 +55,7 @@ import dev.hnm.workbench.ui.components.EffectReferenceDialog
 import dev.hnm.workbench.core.library.BuiltInPatterns
 import dev.hnm.workbench.ui.components.GlassSurface
 import dev.hnm.workbench.ui.model.EditorState
+import dev.hnm.workbench.ui.model.ExportKind
 import dev.hnm.workbench.ui.theme.HyleRoles
 import kotlinx.coroutines.launch
 
@@ -76,6 +80,7 @@ fun FeelScreen(
     onSelfTest: (() -> Unit)? = null,
     onJumpToMakeWithPrompt: ((String) -> Unit)? = null,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    columns: Int = 1,
 ) {
     val scope = rememberCoroutineScope()
     var libraryEpoch by remember { mutableStateOf(0) }
@@ -118,8 +123,11 @@ fun FeelScreen(
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         item {
-            Text("Feel", color = HyleRoles.OnSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-            Text("Choose an effect, hear and feel it, then open it to make it yours.", color=HyleRoles.Muted, fontSize=13.sp)
+            // The stage of a large screen already says where this is.
+            if (columns == 1) {
+                Text("Feel", color = HyleRoles.OnSurface, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Choose an effect, hear and feel it, then open it to make it yours.", color=HyleRoles.Muted, fontSize=13.sp)
+            }
             if(state.importFile != null) TextButton(onClick={state.importFile?.invoke()}, contentPadding=PaddingValues(0.dp)) { Text("Import effect or backup") }
         }
         if (showSearch) {
@@ -150,7 +158,7 @@ fun FeelScreen(
         if (filteredYours.isEmpty() && query.isBlank()) {
             item { EmptyYoursState(onJumpToMakeWithPrompt) }
         } else {
-            items(filteredYours) { pattern ->
+            cards(filteredYours, columns) { pattern ->
                 PatternCard(
                     pattern = pattern,
                     deletable = true,
@@ -168,7 +176,7 @@ fun FeelScreen(
             Text("Starter effects", color = HyleRoles.OnSurface, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
             Text("Original HAfx designs · references included", color = HyleRoles.Muted, fontSize = 12.sp)
         }
-        items(StarterEffects.ALL.filter(::matches)) { pattern ->
+        cards(StarterEffects.ALL.filter(::matches), columns) { pattern ->
             PatternCard(pattern = pattern, deletable = false,
                 onFeel = { feel(pattern) }, onOpen = { open(pattern) },
                 onFeelHaptics = { state.audition(dev.hnm.workbench.core.companion.WristPatterns.hapticsOnly(pattern).copy(name="${pattern.name.take(140)} · haptics only")) },
@@ -185,7 +193,7 @@ fun FeelScreen(
                 modifier = Modifier.padding(top = 8.dp),
             )
         }
-        items(builtIns.filter(::matches)) { pattern ->
+        cards(builtIns.filter(::matches), columns) { pattern ->
             PatternCard(
                 pattern = pattern,
                 deletable = false,
@@ -242,11 +250,22 @@ fun FeelScreen(
             },
             confirmButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (state.shareExport != null) Button(onClick = { state.shareExport?.invoke(json) }) { Text("Share") }
+                    if (state.canShare) Button(onClick = { state.share(state.fileName(ExportKind.JSON.fileSuffix, name), ExportKind.JSON.mime, json) }) { Text("Share") }
                     Button(onClick = { exportPreview = null }) { Text("Close") }
                 }
             },
         )
+    }
+}
+
+/** One card per row on a phone; side by side where there is room. */
+private fun LazyListScope.cards(patterns: List<HapticAudioPattern>, columns: Int, card: @Composable (HapticAudioPattern) -> Unit) {
+    if (columns <= 1) items(patterns) { card(it) }
+    else items(patterns.chunked(columns)) { row ->
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            for (pattern in row) Box(Modifier.weight(1f)) { card(pattern) }
+            repeat(columns - row.size) { Box(Modifier.weight(1f)) }
+        }
     }
 }
 
@@ -276,7 +295,7 @@ private fun EmptyYoursState(onJumpToMakeWithPrompt: ((String) -> Unit)?) {
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 private fun PatternCard(
     pattern: HapticAudioPattern,
@@ -318,7 +337,8 @@ private fun PatternCard(
                     Text("›", color = HyleRoles.PrimaryAction, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
-            Row(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Flows, because the three don't fit side by side on a 5.4-inch phone or with large text.
+            FlowRow(Modifier.padding(start = 14.dp, end = 14.dp, bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(onClick = onFeel) { Text(if(dev.hnm.workbench.core.companion.WristPatterns.hasSound(pattern)) { if(dev.hnm.workbench.core.companion.WristPatterns.hasHaptics(pattern)) "Hear & feel" else "Hear" } else "Feel") }
                 OutlinedButton(onClick = { showMenu = true }) { Text("More") }
                 if (attribution != null) TextButton(onClick = { showReference = true }) { Text("Reference") }

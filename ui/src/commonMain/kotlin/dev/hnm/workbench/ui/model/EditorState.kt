@@ -38,7 +38,9 @@ import dev.hnm.workbench.core.library.PatternLibrary
 import dev.hnm.workbench.core.playback.ChromePlayer
 import dev.hnm.workbench.core.playback.HapticCapabilities
 import dev.hnm.workbench.core.playback.InterfaceFeelLevel
+import dev.hnm.workbench.core.playback.LiveFeel
 import dev.hnm.workbench.core.playback.PatternPlayer
+import dev.hnm.workbench.ui.nav.MakeSourceKind
 import kotlinx.coroutines.delay
 
 /**
@@ -93,6 +95,23 @@ class EditorState(
     var selectedDevice by mutableStateOf<DeviceProfile?>(null)
     var playbackDeviceName by mutableStateOf("No playback device")
     var playbackCapabilities by mutableStateOf<HapticCapabilities?>(null)
+
+    /** The Device tab's own words for this device's motor, where Android's terms don't fit it. */
+    var playbackFacts: String? = null
+    var noMotorNote: String = "This computer has no vibration motor, so haptics are played as sound. The previews below use reference data."
+
+    /** Draw what was made, next to the buttons that play it. */
+    var showsTrace: Boolean = false
+
+    /** Draw effects while they play, for a device that cannot be felt. */
+    var showsPlayback: Boolean = false
+
+    /** Whether Make offers the touch pad, and the motor that follows the finger on it, if there is one. */
+    var touchPad: Boolean = false
+    var live: LiveFeel? = null
+
+    /** Set by the host when a file arrives from outside, to bring up the screen that uses it. */
+    var requestedSource by mutableStateOf<MakeSourceKind?>(null)
 
     /** Simulate [device]'s real capabilities (resonant frequency, Q, primitives, etc). */
     fun selectDevice(device: DeviceProfile) {
@@ -202,6 +221,10 @@ class EditorState(
 
     /** "Share" on a phone; a desktop host copies to the clipboard instead. */
     var shareLabel: String = "Share"
+
+    /** Shares a file (name, type, bytes) where the system has a sheet for that; used instead of [shareExport]. */
+    var shareFile: ((String, String, ByteArray) -> Unit)? = null
+    val canShare: Boolean get() = shareFile != null || shareExport != null
     var importFile: (() -> Unit)? = null
     var exportFile: ((String, String, ByteArray) -> Unit)? = null
     var recoveryAvailable by mutableStateOf(false)
@@ -218,8 +241,12 @@ class EditorState(
     fun shareCurrentExport() {
         runCatching {
             val text=if(exportKind==ExportKind.JSON) PatternSerialization.encode(dev.hnm.workbench.core.companion.PatternTransfer.revise(pattern,"export")) else exportText()
-            shareExport?.invoke(text)
+            share(fileName(exportKind.fileSuffix), exportKind.mime, text)
         }.onFailure { workspaceMessage="Could not share effect: ${it.message}" }
+    }
+    /** Hands [text] to the host's share sheet, as a file where it takes one. */
+    fun share(name: String, mime: String, text: String) {
+        shareFile?.invoke(name, mime, text.encodeToByteArray()) ?: shareExport?.invoke(text)
     }
     fun exportAudio() {
         runCatching {
@@ -715,8 +742,8 @@ class EditorState(
     }
 
     /** The effect's name as a safe file name, so a folder of exports stays readable. */
-    fun fileName(suffix: String): String =
-        pattern.name.lowercase().map { if (it.isLetterOrDigit()) it else '-' }.joinToString("")
+    fun fileName(suffix: String, name: String = pattern.name): String =
+        name.lowercase().map { if (it.isLetterOrDigit()) it else '-' }.joinToString("")
             .replace(Regex("-+"), "-").trim('-').take(60).ifEmpty { "effect" } + suffix
 
     val scheduleSummary: String

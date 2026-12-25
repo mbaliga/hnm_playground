@@ -20,8 +20,12 @@ class CurveSampler(curve: ParameterCurve) {
         if (time >= points.last().time) return points.last().value
 
         // Find the segment [a, b] containing `time`.
-        var hi = points.indexOfFirst { it.time >= time }
-        if (hi <= 0) return points.first().value
+        var before = 0
+        var hi = points.lastIndex
+        while (hi - before > 1) {
+            val middle = (before + hi) / 2
+            if (points[middle].time >= time) hi = middle else before = middle
+        }
         val lo = hi - 1
         val a = points[lo]
         val b = points[hi]

@@ -28,6 +28,7 @@ import dev.hnm.workbench.ui.components.ResultCard
 import dev.hnm.workbench.ui.components.RhythmCapturePanel
 import dev.hnm.workbench.ui.components.SoundPanel
 import dev.hnm.workbench.ui.components.TexturePalette
+import dev.hnm.workbench.ui.components.TouchPanel
 import dev.hnm.workbench.ui.model.EditorState
 import dev.hnm.workbench.ui.nav.MakeSourceKind
 import dev.hnm.workbench.ui.theme.HyleRoles
@@ -53,6 +54,8 @@ fun MakeSourceScreen(
     onOpenEditor: () -> Unit,
     modifier: Modifier = Modifier,
     contentPadding: PaddingValues = PaddingValues(0.dp),
+    /** False where the effect and its actions are already on screen, on the stage of a large one. */
+    showResult: Boolean = true,
 ) {
     // Nothing to feel or save here until something on this screen has been chosen.
     val loadsAtEntry = rememberSaveable { state.loads }
@@ -79,6 +82,7 @@ fun MakeSourceScreen(
         ) {
             item {
                 when (kind) {
+                    MakeSourceKind.TOUCH -> TouchPanel(state)
                     MakeSourceKind.SOUND -> SoundPanel(state)
                     MakeSourceKind.MATERIAL -> MaterialPalette(state)
                     MakeSourceKind.TEXTURE -> TexturePalette(state)
@@ -89,7 +93,7 @@ fun MakeSourceScreen(
             }
         }
 
-        if (state.loads != loadsAtEntry) ResultCard(
+        if (showResult && state.loads != loadsAtEntry) ResultCard(
             state = state,
             onOpenEditor = onOpenEditor,
             modifier = Modifier.padding(16.dp),

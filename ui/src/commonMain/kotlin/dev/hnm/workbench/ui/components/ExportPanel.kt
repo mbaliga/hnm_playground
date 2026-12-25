@@ -40,7 +40,7 @@ fun ExportPanel(state: EditorState, modifier: Modifier = Modifier) {
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             if (state.exportFile != null) Button(onClick = state::saveCurrentExport) { Text("Save as file") }
-            if (state.shareExport != null) OutlinedButton(onClick = state::shareCurrentExport) { Text(state.shareLabel) }
+            if (state.canShare) OutlinedButton(onClick = state::shareCurrentExport) { Text(state.shareLabel) }
             if (state.exportFile != null && WristPatterns.hasSound(state.pattern)) {
                 OutlinedButton(onClick = state::exportAudio) { Text("Save sound WAV") }
             }

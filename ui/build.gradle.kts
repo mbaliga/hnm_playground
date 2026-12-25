@@ -20,6 +20,9 @@ if (androidEnabled) {
     pluginManager.apply("com.android.library")
 }
 
+// iPhone and iPad: opt-in, see :core.
+val iosEnabled = System.getenv("ENABLE_IOS") == "1"
+
 kotlin {
     jvm()
 
@@ -32,6 +35,16 @@ kotlin {
                     }
                 }
             }
+        }
+    }
+
+    if (iosEnabled) {
+        // Everything the Xcode project in iosApp/ links: this module, :core and Compose in one static framework.
+        val simulator = if (System.getProperty("os.arch") == "x86_64") iosX64() else iosSimulatorArm64()
+        for (target in listOf(iosArm64(), simulator)) target.binaries.framework {
+            baseName = "HafxUi"
+            isStatic = true
+            binaryOption("bundleId", "dev.hnm.workbench.ui")
         }
     }
 
@@ -51,6 +64,13 @@ kotlin {
         if (androidEnabled) {
             val androidMain by getting {
                 dependencies { implementation(libs.androidx.activity.compose) }
+            }
+        }
+        if (iosEnabled) {
+            iosMain.dependencies { implementation(libs.compose.backhandler) }
+            iosTest.dependencies {
+                implementation(kotlin("test"))
+                implementation(libs.kotlinx.coroutines.test)
             }
         }
         val jvmMain by getting {

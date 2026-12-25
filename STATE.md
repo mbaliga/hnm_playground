@@ -2,6 +2,8 @@
 
 ## Current state: release candidate 1.0.0 (31)
 - **HAfx Studio** on Android (API 31 to 36) and as a desktop editor for Linux, Windows and macOS, from one shared UI.
+- **iPhone and iPad** from the same UI, with Core Haptics on iPhone and a drawn, audible preview on iPad:
+  [docs/IOS.md](docs/IOS.md). Built and run on simulators only so far.
 - Three tabs, *Feel* / *Make* / *Device*, plus a full-screen editor. A first run opens on *Make*.
 - Make by describing it (fixed rules on the device, no model, no network), from a sound file, by tapping a rhythm, or
   from a material, texture, motion or blend. Whatever you choose, make or change plays straight away.
@@ -13,10 +15,12 @@
 ## CI
 - `ci.yml`: JVM build and tests. `android.yml`: lint, APK, first run on an Android 16 emulator.
 - `desktop.yml`: `.deb`, `.tar.gz`, `.msi`, `.dmg`, each run headlessly after packaging.
+- `ios.yml`: core and app tests on the simulator, then a first run on an iPhone 12 mini and an iPad.
 - `signed-release.yml`: the AAB for Play, signed when the four secrets are saved.
 
 ## Waiting on the owner
 - The application ID before the first Play upload: `docs/store/play-console.md`.
+- An Apple developer team and the bundle ID before the first App Store upload: `docs/store/app-store.md`.
 - Feature graphic and screenshots; the privacy policy at its address; the checks in `DEVICE_CHECKS.md`.
 
 ## Next steps
