@@ -1,4 +1,137 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">HAfx Studio</string>
+
+    <!-- Home-screen widgets (docs/widgets.md): shared states -->
+    <string name="widget_loading">Loading…</string>
+    <string name="widget_error_title">Couldn\'t draw this</string>
+    <string name="widget_error_subtitle">Open HAfx</string>
+    <string name="widget_error_cd">Couldn\'t draw this widget. Tap to open HAfx.</string>
+    <string name="widget_nothing_felt">Nothing felt yet</string>
+    <string name="widget_open_feel">Open Feel</string>
+    <string name="widget_tap_open_feel">Tap to open Feel.</string>
+    <string name="widget_tap_open_device">Tap to open Device.</string>
+    <string name="widget_tap_open_editor">Tap to open it in the editor.</string>
+    <string name="widget_duration_seconds">%1$s s</string>
+    <string name="widget_two_parts">%1$s · %2$s</string>
+    <string name="widget_three_parts">%1$s · %2$s · %3$s</string>
+    <string name="widget_none">none</string>
+    <plurals name="widget_events">
+        <item quantity="one">%d event</item>
+        <item quantity="other">%d events</item>
+    </plurals>
+
+    <!-- How the player renders a pattern on this phone (RenderPath) -->
+    <string name="widget_path_primitives">Native primitives</string>
+    <string name="widget_path_predefined">Predefined effects</string>
+    <string name="widget_path_waveform">Amplitude waveform</string>
+    <string name="widget_path_nothing">No vibrator</string>
+
+    <!-- Where a pattern comes from (FeelKind) -->
+    <string name="widget_kind_reference">Built-in</string>
+    <string name="widget_kind_starter">Starter</string>
+    <string name="widget_kind_motion">Motion</string>
+    <string name="widget_kind_texture">Texture</string>
+    <string name="widget_kind_material">Material</string>
+
+    <!-- The Feel tab's shelves (LibraryShelf), in its words -->
+    <string name="widget_shelf_yours">Yours</string>
+    <string name="widget_shelf_starters">Starter effects</string>
+    <string name="widget_shelf_built_ins">Built-ins</string>
+
+    <!-- Effect pads -->
+    <string name="widget_pads_name">Effect pads</string>
+    <string name="widget_pads_description">Built-in effects as buttons. Tap one to feel it.</string>
+    <string name="widget_pad_cd">Feel %1$s</string>
+
+    <!-- Pattern of the day -->
+    <string name="widget_daily_name">Pattern of the day</string>
+    <string name="widget_daily_description">One pattern a day, with its shape and a button to feel it.</string>
+    <string name="widget_daily_label_dated">Pattern of the day · %1$s</string>
+    <string name="widget_daily_feel">Feel it</string>
+    <string name="widget_daily_open">Open</string>
+    <string name="widget_daily_feel_cd">Feel today\'s pattern, %1$s</string>
+    <string name="widget_daily_open_cd">Open %1$s in the editor</string>
+    <string name="widget_daily_small_cd">Pattern of the day for %1$s: %2$s. Tap to feel it.</string>
+    <string name="widget_daily_card_cd">Pattern of the day for %1$s: %2$s</string>
+    <string name="widget_daily_plays_cd">Plays on this phone as: %1$s</string>
+
+    <!-- Pattern shape -->
+    <string name="widget_shape_name">Pattern shape</string>
+    <string name="widget_shape_description">The pattern you last felt, drawn: how strong and how sharp over time.</string>
+    <string name="widget_shape_label">Last felt</string>
+    <string name="widget_shape_title">Last felt · %1$s</string>
+    <string name="widget_shape_empty">Feel one of the app\'s effects and its shape is drawn here.</string>
+    <string name="widget_shape_legend">▮ intensity\u2003╌ sharpness</string>
+    <string name="widget_shape_facts">%1$s over %2$s · peak intensity %3$s · sharpness %4$s</string>
+    <string name="widget_shape_sharpness_range">%1$s–%2$s</string>
+    <string name="widget_shape_felt_at">felt %1$s</string>
+    <string name="widget_shape_facts_cd">%1$s: %2$s over %3$s, peak intensity %4$s, sharpness %5$s.</string>
+
+    <!-- Recently felt -->
+    <string name="widget_recent_name">Recently felt</string>
+    <string name="widget_recent_description">The last effects you felt. Tap one to feel it again.</string>
+    <string name="widget_recent_empty">The app\'s own effects appear here as you feel them.</string>
+    <string name="widget_recent_row_cd">Feel %1$s again (%2$s, felt %3$s)</string>
+    <string name="widget_recent_play">▶</string>
+
+    <!-- This phone's haptics -->
+    <string name="widget_phone_name">This phone\'s haptics</string>
+    <string name="widget_phone_description">What this phone\'s vibrator says it can do.</string>
+    <string name="widget_phone_header">This phone</string>
+    <string name="widget_phone_value">%1$d/%2$d</string>
+    <string name="widget_phone_value_none">None</string>
+    <string name="widget_phone_value_label">%1$s %2$s</string>
+    <string name="widget_phone_primitives">composition primitives</string>
+    <string name="widget_phone_primitives_short">primitives</string>
+    <string name="widget_phone_tier_amplitude">Amplitude control, no primitives</string>
+    <string name="widget_phone_tier_on_off">On/off through the standard API; richer haptics may sit behind a vendor SDK</string>
+    <string name="widget_phone_tier_none">No vibrator reported</string>
+    <string name="widget_phone_amplitude_yes">Amplitude control: yes</string>
+    <string name="widget_phone_amplitude_no">Amplitude control: no</string>
+    <string name="widget_phone_effects">Predefined effects: %1$s</string>
+    <string name="widget_phone_effects_none">Predefined effects: none reported</string>
+    <string name="widget_phone_primitive_yes">● %1$s yes</string>
+    <string name="widget_phone_primitive_no">○ %1$s no</string>
+    <string name="widget_phone_supported">Yes: %1$s</string>
+    <string name="widget_phone_unsupported">No: %1$s</string>
+
+    <!-- Library at a glance -->
+    <string name="widget_library_name">Library at a glance</string>
+    <string name="widget_library_description">How many effects you have, and how this phone plays them.</string>
+    <string name="widget_library_label">Library</string>
+    <plurals name="widget_library_count">
+        <item quantity="one">%d effect</item>
+        <item quantity="other">%d effects</item>
+    </plurals>
+    <string name="widget_library_shelf_meta">on the Feel tab</string>
+    <string name="widget_library_path_meta">how this phone plays them</string>
+    <string name="widget_library_unreadable">couldn\'t be read</string>
+    <string name="widget_library_unknown">?</string>
+    <string name="widget_library_row_cd">%1$s, %2$s: %3$s</string>
+
+    <!-- The translucent activity a pad opens to play its pattern -->
+    <string name="feel_activity_label">Feel a pattern</string>
+    <string name="feel_playing">Feeling %1$s</string>
+    <string name="feel_unknown">That pattern isn\'t in this version of the app.</string>
+    <string name="feel_dismiss_cd">Stop and go back</string>
+    <string name="feel_playing_cd">Feeling %1$s. Tap to stop and go back.</string>
+
+    <!-- Widget-picker previews only: sample content, never shown as data. -->
+    <string name="widget_preview_tap" translatable="false">Tap</string>
+    <string name="widget_preview_heartbeat" translatable="false">Heartbeat</string>
+    <string name="widget_preview_confirm" translatable="false">Confirm</string>
+    <string name="widget_preview_success" translatable="false">Success</string>
+    <string name="widget_preview_daily_body" translatable="false">Two pulses (lub-dub), then silence: alive, loading, a pulse.</string>
+    <string name="widget_preview_shape_title" translatable="false">Last felt · Confirm</string>
+    <string name="widget_preview_recent_meta" translatable="false">Built-in · 4 Nov, 14:02</string>
+    <string name="widget_preview_motion" translatable="false">Motion · Settle</string>
+    <string name="widget_preview_motion_meta" translatable="false">Motion · 4 Nov, 13:40</string>
+    <string name="widget_preview_material" translatable="false">Material · Glass</string>
+    <string name="widget_preview_material_meta" translatable="false">Material · 3 Nov, 09:15</string>
+    <string name="widget_preview_phone_value" translatable="false">8/8</string>
+    <string name="widget_preview_library_header" translatable="false">Library · 24 effects</string>
+    <string name="widget_preview_count_a" translatable="false">3</string>
+    <string name="widget_preview_count_b" translatable="false">6</string>
+    <string name="widget_preview_count_c" translatable="false">15</string>
 </resources>
