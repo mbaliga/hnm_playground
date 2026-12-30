@@ -42,6 +42,8 @@ class EffectPadsWidget : HnmWidgetProvider<List<EffectPadsWidget.Pad>>() {
         val labelWidth = WidgetPlans.padLabelWidth(layout, maxOf(size.width, WidgetPlans.NARROW))
         val shown = data.take(layout.count)
         val sp = if (shown.all { measure.fits(it.entry.name, Measure.Style.BODY, labelWidth) }) 14f else 12f
+        // One pad and two share a layout, and a launcher redraws over the view it had: hide what isn't shown.
+        if (layout == Pads.ONE) views.show(PADS[1], false)
         for ((i, pad) in shown.withIndex()) {
             views.show(PADS[i], true)
             views.show(SHAPES[i], shapes)

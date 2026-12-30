@@ -109,7 +109,7 @@ class WidgetLogicTest {
             val text = t.label + card.titleLines * t.title + card.bodyLines * t.body
             when (card.layout) {
                 WidgetPlans.CardLayout.FULL -> {
-                    assertEquals(body, card.bodyLines, "a description is shown whole or not at all")
+                    assertTrue(card.bodyLines == body || card.bodyLines == 0 && card.image, "a description is shown whole, or a picture is: $size $card")
                     val used = text + 48 + card.metaLines * t.label + if (card.image) 32 else 0
                     assertTrue(used <= size.height - 20, "$size $card")
                 }
@@ -129,11 +129,14 @@ class WidgetLogicTest {
         assertEquals(WidgetPlans.Card(WidgetPlans.CardLayout.ROW), at(51))
         assertEquals(WidgetPlans.Card(WidgetPlans.CardLayout.ROW, bodyLines = 3), at(120))
         assertEquals(WidgetPlans.Card(WidgetPlans.CardLayout.FULL, 1, 2, 1, image = true), at(220))
+        // At 150% a long description leaves no room: the picture takes its place.
+        val large = WidgetPlans.card(DpSize(260, 204), textSizes[1], WidgetPlans.Need(1), WidgetPlans.Need(4, 6), 2)
+        assertEquals(WidgetPlans.Card(WidgetPlans.CardLayout.FULL, 1, 0, 0, image = true), large)
     }
 
     @Test
     fun shapeKeepsRoomForItsPicture() = every { t ->
-        for (size in anySize.filter(WidgetPlans::holdsShape)) {
+        for (size in anySize.filter { WidgetPlans.holdsShape(it, t) }) {
             val plan = WidgetPlans.shape(size, t, legendFits = true, factLines = 2)
             val picture = size.height - 24 - t.body - plan.factLines * t.label - if (plan.legend) t.label + 2 else 0
             assertTrue(picture >= 32, "$size at $t leaves $picture dp")
@@ -143,9 +146,9 @@ class WidgetLogicTest {
     @Test
     fun statShowsTheNumberFirstAndDropsWholeParts() = every { t ->
         for (size in anySize.filter { WidgetPlans.holdsStat(it, t) }) for (fit in listOf(true, false)) {
-            val s = WidgetPlans.stat(size, t, 1, 1, partsFitTwoToARow = fit, partLines = 3, amplitudeFits = true, effectLines = 1)
+            val s = WidgetPlans.stat(size, t, 1, 1, partsFitTwoToARow = fit, partLines = 3, amplitudeLines = 2, effectLines = 1)
             val used = t.value + t.label + (if (s.header) t.label else 0) + s.captionLines * t.label + 4 * s.partRow +
-                s.partLines * t.label + (if (s.amplitude) t.label else 0) + s.effectLines * t.label
+                s.partLines * t.label + s.amplitudeLines * t.label + s.effectLines * t.label
             assertTrue(used <= size.height - 20, "$size at $t: $s")
             assertTrue(s.partRow == 0 || s.partLines == 0)
             if (size.width < 200) assertEquals(0, s.partRow + s.partLines)

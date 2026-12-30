@@ -96,10 +96,9 @@ class PhoneHapticsWidget : HnmWidgetProvider<PhoneGlance>() {
         val parts = data.primitiveRows.map { (primitive, yes) ->
             context.getString(if (yes) R.string.widget_phone_primitive_yes else R.string.widget_phone_primitive_no, name(primitive))
         }
-        val sentences = listOf(
-            context.getString(R.string.widget_phone_supported, names(context, data, true)),
-            context.getString(R.string.widget_phone_unsupported, names(context, data, false)),
-        )
+        val sentences = listOf(true, false).filter { yes -> data.primitiveRows.any { it.second == yes } }.map { yes ->
+            context.getString(if (yes) R.string.widget_phone_supported else R.string.widget_phone_unsupported, names(context, data, yes))
+        }
         val amplitude = amplitude(context, data)
         val effects = effects(context, data)
         val plan = WidgetPlans.stat(
@@ -109,7 +108,7 @@ class PhoneHapticsWidget : HnmWidgetProvider<PhoneGlance>() {
             partsFitTwoToARow = parts.all { measure.fits(it, Measure.Style.LABEL, (inner - COLUMN_GAP) / 2) },
             // Nothing to list when the phone reports no vibrator at all.
             partLines = if (none) Measure.NEVER else sentences.sumOf { measure.lines(it, Measure.Style.LABEL, inner) },
-            amplitudeFits = !none && measure.fits(amplitude, Measure.Style.LABEL, inner),
+            amplitudeLines = if (none) 0 else measure.lines(amplitude, Measure.Style.LABEL, inner),
             effectLines = measure.lines(effects, Measure.Style.LABEL, inner),
         )
         return RemoteViews(context.packageName, R.layout.widget_stat).apply {
@@ -127,7 +126,7 @@ class PhoneHapticsWidget : HnmWidgetProvider<PhoneGlance>() {
             show(R.id.stat_sentences, plan.partLines > 0)
             setTextViewText(R.id.stat_sentences, sentences.joinToString("\n"))
             setTextViewText(R.id.stat_amplitude, amplitude)
-            show(R.id.stat_amplitude, plan.amplitude)
+            show(R.id.stat_amplitude, plan.amplitudeLines > 0)
             setTextViewText(R.id.stat_effects, effects)
             show(R.id.stat_effects, plan.effectLines > 0)
             setContentDescription(android.R.id.background, description)

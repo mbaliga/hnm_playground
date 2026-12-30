@@ -36,20 +36,24 @@ internal object ListRows {
         views.setTextViewText(R.id.list_header, measure.firstThatFits(Measure.Style.LABEL, inner, *header.toTypedArray()))
         views.setContentDescription(android.R.id.background, description)
         views.setOnClickPendingIntent(android.R.id.background, tap)
+        // A launcher redraws over the view it had, so what isn't shown any more has to be hidden.
+        for (i in ROWS.indices) views.show(ROWS[i], i < minOf(plan.count, rows.size))
         rows.take(plan.count).forEachIndexed { i, row ->
             // The mark or count at the end gives way before a name is shortened.
             val trailingWidth = (0..80).first { measure.fits(row.trailing, Measure.Style.BODY, it) || it == 80 }
             val beside = inner - ROW_PADDING - TRAILING_GAP - trailingWidth
             val keepTrailing = row.trailing.any(Char::isDigit) || measure.fits(row.title, Measure.Style.BODY, beside)
             val width = if (keepTrailing) beside else inner - ROW_PADDING
-            val meta = row.metas.firstOrNull { measure.fits(it, Measure.Style.LABEL, width) }
-            views.show(ROWS[i], true)
+            val titleLines = measure.lines(row.title, Measure.Style.BODY, width)
+            // A name too long for one line takes the second line's place; one long word is set smaller.
+            val meta = if (titleLines == 1) row.metas.firstOrNull { measure.fits(it, Measure.Style.LABEL, width) } else null
             views.setViewLayoutHeight(ROWS[i], plan.rowHeight.toFloat(), TypedValue.COMPLEX_UNIT_DIP)
             views.setTextViewText(TITLES[i], row.title)
             views.setTextViewText(METAS[i], meta.orEmpty())
             views.show(METAS[i], meta != null)
-            // Without a second line, a name that is too long for one gets it.
-            views.setInt(TITLES[i], "setMaxLines", if (meta == null) 2 else 1)
+            views.setTextViewTextSize(TITLES[i], TypedValue.COMPLEX_UNIT_SP, if (titleLines == Measure.NEVER) 12f else 14f)
+            val splits = measure.lines(row.title, if (titleLines == Measure.NEVER) Measure.Style.LABEL else Measure.Style.BODY, width) == Measure.NEVER
+            views.setInt(TITLES[i], "setMaxLines", if (meta == null && !splits) 2 else 1)
             views.setTextViewText(TRAILING[i], row.trailing)
             views.show(TRAILING[i], keepTrailing)
             views.setContentDescription(ROWS[i], row.description)

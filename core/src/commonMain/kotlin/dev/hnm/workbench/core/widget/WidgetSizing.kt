@@ -110,15 +110,20 @@ object WidgetPlans {
             val rest = room - t.label - title.full * t.title - TOUCH - 8
             return Card(CardLayout.TALL, titleLines = title.full, image = rest >= MIN_IMAGE)
         }
-        var rest = room - t.label - title.full * t.title - TOUCH - 10 - body.full * t.body
+        val fixed = t.label + title.full * t.title + TOUCH + 10
+        var bodyLines = body.full
+        var rest = room - fixed - bodyLines * t.body
         if (rest < 0) {
             val titleLines = if (title.besideButton > 1 && room >= t.label + 2 * t.title) 2 else 1
             val fits = room - t.label - titleLines * t.title - 4 >= body.besideButton * t.body
-            return Card(CardLayout.ROW, titleLines, if (fits) body.besideButton else 0)
+            // Tall enough for the picture but not the words: large text, usually. The picture says more than a gap.
+            if (fits || room - fixed < MIN_IMAGE) return Card(CardLayout.ROW, titleLines, if (fits) body.besideButton else 0)
+            bodyLines = 0
+            rest = room - fixed
         }
-        val meta = if (rest >= metaLines * t.label + 2) metaLines else 0
+        val meta = if (rest >= metaLines * t.label + 2 + if (bodyLines == 0) MIN_IMAGE else 0) metaLines else 0
         if (meta > 0) rest -= meta * t.label + 2
-        return Card(CardLayout.FULL, title.full, body.full, meta, image = rest >= MIN_IMAGE)
+        return Card(CardLayout.FULL, title.full, bodyLines, meta, image = rest >= MIN_IMAGE)
     }
 
     /** The date sits above the name in a row only where both lines fit. */
@@ -132,13 +137,14 @@ object WidgetPlans {
     data class Shape(val legend: Boolean, val factLines: Int)
 
     fun shapeSizes(): List<DpSize> =
-        listOf(DpSize(WIDE, 40)) + listOf(90, 170, 215).map { DpSize(NARROW, it) } +
-            listOf(90, 130, 180, 215, 330).map { DpSize(WIDE, it) }
+        listOf(DpSize(WIDE, 40)) + listOf(80, 170, 215).map { DpSize(NARROW, it) } +
+            listOf(80, 130, 180, 215, 330).map { DpSize(WIDE, it) }
 
     /** One short row: the name beside its picture. */
     fun isRow(size: DpSize): Boolean = size.width >= WIDE
 
-    fun holdsShape(size: DpSize): Boolean = DpSize(NARROW, 90).fitsIn(size)
+    fun holdsShape(size: DpSize, t: LineHeights): Boolean =
+        size.width >= NARROW && size.height >= 2 * PADDING + t.body + GAP + MIN_IMAGE
 
     /** The picture keeps the lion's share; the legend, then the numbers, come in as there is room. */
     fun shape(size: DpSize, t: LineHeights, legendFits: Boolean, factLines: Int): Shape {
@@ -196,7 +202,7 @@ object WidgetPlans {
         val partRow: Int,
         /** Lines for the same parts as sentences, where their names don't fit two to a row. */
         val partLines: Int,
-        val amplitude: Boolean,
+        val amplitudeLines: Int,
         val effectLines: Int,
     )
 
@@ -218,7 +224,7 @@ object WidgetPlans {
         captionLines: Int,
         partsFitTwoToARow: Boolean,
         partLines: Int,
-        amplitudeFits: Boolean,
+        amplitudeLines: Int,
         effectLines: Int,
     ): Stat {
         var rest = size.height - 2 * PADDING - t.value - labelLines * t.label
@@ -234,9 +240,9 @@ object WidgetPlans {
                 sentences = partLines
             }
         }
-        val amplitude = amplitudeFits && take(t.label + 6)
-        val effects = if (amplitude && take(effectLines * t.label)) effectLines else 0
-        if (partRow > 0) partRow += min(12, rest / 4)
+        val amplitude = if (amplitudeLines > 0 && take(amplitudeLines * t.label + 6)) amplitudeLines else 0
+        val effects = if (amplitude > 0 && take(effectLines * t.label)) effectLines else 0
+        if (partRow > 0) partRow += min(20, rest / 4)
         return Stat(header, caption, partRow, sentences, amplitude, effects)
     }
 }

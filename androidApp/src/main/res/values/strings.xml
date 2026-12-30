@@ -62,7 +62,7 @@
     <string name="widget_shape_label">Last felt</string>
     <string name="widget_shape_title">Last felt · %1$s</string>
     <string name="widget_shape_empty">Feel one of the app\'s effects and its shape is drawn here.</string>
-    <string name="widget_shape_legend">▮ intensity   ╌ sharpness</string>
+    <string name="widget_shape_legend">▮ intensity\u2003╌ sharpness</string>
     <string name="widget_shape_facts">%1$s over %2$s · peak intensity %3$s · sharpness %4$s</string>
     <string name="widget_shape_sharpness_range">%1$s–%2$s</string>
     <string name="widget_shape_felt_at">felt %1$s</string>
@@ -71,7 +71,7 @@
     <!-- Recently felt -->
     <string name="widget_recent_name">Recently felt</string>
     <string name="widget_recent_description">The last effects you felt. Tap one to feel it again.</string>
-    <string name="widget_recent_empty">The app\'s effects you feel, here or in the app, appear in this list.</string>
+    <string name="widget_recent_empty">The app\'s own effects appear here as you feel them.</string>
     <string name="widget_recent_row_cd">Feel %1$s again (%2$s, felt %3$s)</string>
     <string name="widget_recent_play">▶</string>
 

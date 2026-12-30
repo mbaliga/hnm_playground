@@ -53,7 +53,7 @@ class PatternShapeWidget : HnmWidgetProvider<PatternShapeWidget.Data?>() {
             context.getString(R.string.widget_tap_open_editor),
         )
         val tap = WidgetIntents.openPattern(context, appWidgetId, data.entry.id)
-        if (!WidgetPlans.holdsShape(size) && WidgetPlans.isRow(size)) {
+        if (!WidgetPlans.holdsShape(size, measure.heights) && WidgetPlans.isRow(size)) {
             return RemoteViews(context.packageName, R.layout.widget_shape_row).apply {
                 setTextViewText(R.id.shape_title, name)
                 setImageViewBitmap(R.id.shape_image, data.shape)
@@ -61,7 +61,7 @@ class PatternShapeWidget : HnmWidgetProvider<PatternShapeWidget.Data?>() {
                 setOnClickPendingIntent(android.R.id.background, tap)
             }
         }
-        if (!WidgetPlans.holdsShape(size)) {
+        if (!WidgetPlans.holdsShape(size, measure.heights)) {
             return summary(context, size, measure, name, context.getString(R.string.widget_shape_label), description, tap)
         }
         val inner = size.width - 2 * WidgetPlans.PADDING
@@ -71,6 +71,8 @@ class PatternShapeWidget : HnmWidgetProvider<PatternShapeWidget.Data?>() {
             legendFits = measure.fits(context.getString(R.string.widget_shape_legend), Measure.Style.LABEL, inner),
             factLines = measure.lines(facts, Measure.Style.LABEL, inner),
         )
+        // More lines than this is a paragraph, not a caption.
+        val showFacts = plan.factLines in 1..3
         return RemoteViews(context.packageName, R.layout.widget_shape).apply {
             setTextViewText(
                 R.id.shape_title,
@@ -78,7 +80,7 @@ class PatternShapeWidget : HnmWidgetProvider<PatternShapeWidget.Data?>() {
             )
             setImageViewBitmap(R.id.shape_image, data.shape)
             show(R.id.shape_legend, plan.legend)
-            show(R.id.shape_facts, plan.factLines > 0)
+            show(R.id.shape_facts, showFacts)
             setTextViewText(R.id.shape_facts, facts)
             setContentDescription(android.R.id.background, description)
             setOnClickPendingIntent(android.R.id.background, tap)

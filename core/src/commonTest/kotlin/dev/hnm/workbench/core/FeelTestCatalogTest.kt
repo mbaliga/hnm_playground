@@ -58,6 +58,8 @@ class FeelTestCatalogTest {
         assertEquals("lock-latch", FeelTestCatalog.matching(StarterEffects.LOCK)?.id)
         val wood = MaterialPreset.entries.first { it.displayName == "Wood" }
         assertEquals("material-wood", FeelTestCatalog.matching(ModalSynth.toPattern(wood.material))?.id)
+        // No two entries share a pattern, so a play is never filed under another one's name.
+        entries.forEach { assertEquals(it.id, FeelTestCatalog.matching(it.pattern)?.id) }
         // Renamed, changed or saved as their own: private, so unknown here.
         assertNull(FeelTestCatalog.matching(BuiltInPatterns.TAP.copy(name = "Asha's doorbell")))
         assertNull(FeelTestCatalog.matching(PatternTransfer.revise(BuiltInPatterns.TAP, "studio")))
