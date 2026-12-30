@@ -21,7 +21,8 @@
 
 ## Next steps
 - Android 16 envelope effects (`WaveformEnvelopeBuilder`), so sharpness is felt as frequency.
-- Six home-screen widgets (#11) and the watch app (`codex/watch-creator`), both left out of 1.0.
+- The watch app (`codex/watch-creator`), left out of 1.0. The six home-screen widgets are in (`docs/widgets.md`); how a
+  pad feels from the home screen still needs a phone.
 - Timeline gestures (drag to move, pinch to zoom). Controller backends: SDL rumble and DualSense.
 
 ## Owner-verified

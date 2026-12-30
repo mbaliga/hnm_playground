@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Widget-picker preview only: Heartbeat's shape, as the pad draws it. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="56dp"
+    android:height="14dp"
+    android:viewportWidth="56"
+    android:viewportHeight="14">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M0,13h56v1h-56zM0,2h7v11h-7zM49,4h7v9h-7z" />
+</vector>

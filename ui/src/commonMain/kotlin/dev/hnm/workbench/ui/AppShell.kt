@@ -21,6 +21,7 @@ import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -62,6 +63,9 @@ fun AppShell(
     reducedMotion: Boolean = false,
     initialTab: AppTab = AppTab.FEEL,
     modifier: Modifier = Modifier,
+    /** Somewhere the host was asked to go (a home-screen widget tap); opened once, then [onRouteOpened]. */
+    requestedRoute: AppRoute? = null,
+    onRouteOpened: () -> Unit = {},
 ) {
     val routeSaver = Saver<AppRoute, String>(
         save = { when(it) { is AppRoute.Tab -> "tab:${it.tab.name}"; is AppRoute.MakeSource -> "source:${it.kind.name}"; AppRoute.Editor -> "editor" } },
@@ -88,6 +92,12 @@ fun AppShell(
 
     fun openMakeSource(kind: MakeSourceKind) {
         route = AppRoute.MakeSource(kind)
+    }
+
+    LaunchedEffect(requestedRoute) {
+        val asked = requestedRoute ?: return@LaunchedEffect
+        if (asked == AppRoute.Editor) openEditor(AppTab.FEEL) else route = asked
+        onRouteOpened()
     }
 
     WorkbenchTheme {

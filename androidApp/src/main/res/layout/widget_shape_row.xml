@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/hnm_widget_bg"
+    android:clipToOutline="true"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingStart="@dimen/hnm_widget_padding"
+    android:paddingTop="0dp"
+    android:paddingEnd="@dimen/hnm_widget_padding"
+    android:paddingBottom="0dp">
+
+    <TextView
+        android:id="@+id/shape_title"
+        style="@style/HnmWidget.Text"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_weight="2"
+        android:layout_marginEnd="8dp"
+        android:maxLines="2"
+        android:textStyle="bold" />
+
+    <ImageView
+        android:id="@+id/shape_image"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY"
+        android:tint="@color/hnm_widget_ink"
+        android:layout_weight="3"
+        android:layout_marginTop="4dp"
+        android:layout_marginBottom="4dp" />
+</LinearLayout>
