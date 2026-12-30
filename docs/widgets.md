@@ -3,7 +3,8 @@
 HAfx Studio on Android has six home-screen widgets. They work in any launcher. They add no permission, no network
 access, no library and no tracking.
 
-> **Status:** built and photographed on an emulator at seven sizes, in light, dark and 150% text. How a pattern
+> **Status:** built and photographed on an emulator at six sizes, in light, dark and 150% text, with and
+> without content. How a pattern
 > *feels* from the home screen has not been checked on a phone. See "Needs a phone".
 
 | Widget | Shows | A press |
