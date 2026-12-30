@@ -2,7 +2,7 @@ package dev.hnm.workbench.android.widget
 
 import android.content.Context
 import android.graphics.Typeface
-import android.text.Layout
+import android.graphics.text.LineBreaker
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.util.TypedValue
@@ -50,7 +50,7 @@ internal class Measure(context: Context) {
         if (text.split(' ').any { paint.measureText(it) > px(widthDp) }) return NEVER
         return StaticLayout.Builder.obtain(text, 0, text.length, paint, px(widthDp))
             .setIncludePad(false)
-            .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
+            .setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY)
             .build().lineCount
     }
 
